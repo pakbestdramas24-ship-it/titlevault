@@ -70,6 +70,8 @@
   .drow.rejected{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);}
   .drow.rejected .nm{color:var(--red);font-weight:700;}
   .drow.rejected .qty{color:var(--red);}
+  .drow.listrow{margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);}
+  .drow.listrow .nm{font-weight:700;}
   .chev{color:var(--faint);font-size:15px;}
 
   /* list table */
@@ -79,6 +81,7 @@
   .lrow:active{background:var(--card2);}
   .lhead{background:var(--gold);color:var(--gold-t);font-weight:800;cursor:default;font-size:13px;}
   .lrow .tname{font-weight:600;word-break:break-word;line-height:1.25;}
+  .lrow .tsub{display:block;font-size:11px;color:var(--faint);font-weight:500;margin-top:1px;}
   .lrow .cell{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .lrow .cell.r{color:var(--gold);font-weight:700;}
   .empty{padding:26px 12px;text-align:center;color:var(--muted);}
@@ -286,12 +289,23 @@
         <span class="qty" id="rejQty">0</span>
         <span class="chev">›</span>
       </div>
+      <div class="drow listrow" id="dashList" role="button" tabindex="0">
+        <span class="nm">📋 List</span>
+        <span class="qty" id="listQty">0</span>
+        <span class="chev">›</span>
+      </div>
     </section>
 
     <!-- LIST -->
     <section class="view" id="view-list">
       <h1 class="page" id="listTitle">List</h1>
       <div class="ltable" id="listTable"></div>
+    </section>
+
+    <!-- ALL TITLES LIST -->
+    <section class="view" id="view-all">
+      <h1 class="page">All Titles</h1>
+      <div class="ltable" id="allTable"></div>
     </section>
 
     <!-- REJECTED LIST -->
@@ -481,6 +495,15 @@
   <input type="file" class="hidden" id="posterFile" accept="image/*" />
   <input type="file" class="hidden" id="restoreFile" accept=".json,application/json" />
 
+  <div class="modal" id="dupModal">
+    <div class="mbox">
+      <p id="dupText"></p>
+      <div class="btnrow" style="margin-top:0;">
+        <button class="btn primary" id="btnDupSave">Save Anyway</button>
+        <button class="btn" id="btnDupCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
   <div class="modal" id="confirmModal">
     <div class="mbox">
       <p id="confirmText"></p>
@@ -550,7 +573,7 @@
   });
 
   /* ---------- navigation ---------- */
-  var views = ["dashboard","list","detail","form","search","rejected","settings","pdf"];
+  var views = ["dashboard","list","all","detail","form","search","rejected","settings","pdf"];
   var cur = { view:"dashboard", cat:null, id:null };
   var fab = document.getElementById("fabAdd");
 
@@ -563,6 +586,7 @@
     cur = state;
     if(state.view==="dashboard") renderDashboard();
     if(state.view==="list") renderList(state.cat);
+    if(state.view==="all") renderAllList();
     if(state.view==="rejected") renderRejected();
     if(state.view==="detail") renderDetail(state.id);
     if(state.view==="form") renderForm(state);
@@ -579,6 +603,7 @@
     cur = {view:s.view, cat:s.cat, id:s.id};
     if(cur.view==="dashboard") renderDashboard();
     if(cur.view==="list") renderList(cur.cat);
+    if(cur.view==="all") renderAllList();
     if(cur.view==="rejected") renderRejected();
     if(cur.view==="detail") renderDetail(cur.id);
     if(cur.view==="form") renderForm(cur);
@@ -605,8 +630,10 @@
       r.addEventListener("keydown", function(e){ if(e.key==="Enter") open(); });
     });
     document.getElementById("rejQty").textContent = titles.filter(function(t){return t.rejected;}).length;
+    document.getElementById("listQty").textContent = total;
   }
   document.getElementById("dashRejected").addEventListener("click", function(){ go({view:"rejected"}); });
+  document.getElementById("dashList").addEventListener("click", function(){ go({view:"all"}); });
 
   /* ---------- list ---------- */
   function renderList(cat){
@@ -625,6 +652,27 @@
     lt.innerHTML = html;
     lt.querySelectorAll(".lrow[data-id]").forEach(function(r){
       function open(){ go({view:"detail", id:r.getAttribute("data-id"), cat:cat}); }
+      r.addEventListener("click", open);
+      r.addEventListener("keydown", function(e){ if(e.key==="Enter") open(); });
+    });
+  }
+
+  /* ---------- all titles list ---------- */
+  function renderAllList(){
+    var items = titles.filter(function(t){ return !t.rejected; });
+    items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+    var lt = document.getElementById("allTable");
+    if(!items.length){
+      lt.innerHTML = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Drive</span></div><div class="empty">No titles yet.</div>';
+      return;
+    }
+    var html = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Drive</span></div>';
+    items.forEach(function(t){
+      html += '<div class="lrow" data-id="'+t.id+'" role="button" tabindex="0"><span class="tname">'+esc(t.name)+'<span class="tsub">'+esc(t.category)+'</span></span><span class="cell">'+esc(t.genre||"—")+'</span><span class="cell r">'+esc(t.rating||"—")+'</span><span class="cell">'+esc(t.drive||"—")+'</span></div>';
+    });
+    lt.innerHTML = html;
+    lt.querySelectorAll(".lrow[data-id]").forEach(function(r){
+      function open(){ go({view:"detail", id:r.getAttribute("data-id")}); }
       r.addEventListener("click", open);
       r.addEventListener("keydown", function(e){ if(e.key==="Enter") open(); });
     });
@@ -974,6 +1022,24 @@
   document.getElementById("btnPickPoster").addEventListener("click", function(){
     posterTarget = "form"; document.getElementById("posterFile").click();
   });
+  var dupCb = null;
+  function showDupWarning(existing, cb){
+    document.getElementById("dupText").textContent = 'This title already exists: ' + existing.name + ' (' + existing.category + '). Do you still want to save it?';
+    dupCb = cb;
+    document.getElementById("dupModal").classList.add("open");
+  }
+  document.getElementById("btnDupSave").addEventListener("click", function(){
+    document.getElementById("dupModal").classList.remove("open");
+    var cb = dupCb; dupCb = null;
+    if(cb) cb();
+  });
+  document.getElementById("btnDupCancel").addEventListener("click", function(){
+    document.getElementById("dupModal").classList.remove("open");
+    dupCb = null;
+  });
+  document.getElementById("dupModal").addEventListener("click", function(e){
+    if(e.target===this){ this.classList.remove("open"); dupCb = null; }
+  });
   document.getElementById("titleForm").addEventListener("submit", function(e){
     e.preventDefault();
     var name = document.getElementById("fName").value.trim();
@@ -989,16 +1055,26 @@
       story:document.getElementById("fStory").value.trim(),
       poster:formPoster
     };
-    if(formId){
-      var t = byId(formId); if(t){ for(var k in data) t[k]=data[k]; }
-      toast("Title updated ✓");
-    }else{
-      data.id = uid(); data.rejected = false;
-      titles.push(data);
-      toast("Title added ✓");
+    function doSave(){
+      if(formId){
+        var t = byId(formId); if(t){ for(var k in data) t[k]=data[k]; }
+        toast("Title updated ✓");
+      }else{
+        data.id = uid(); data.rejected = false;
+        titles.push(data);
+        toast("Title added ✓");
+      }
+      save(titles);
+      history.back();
     }
-    save(titles);
-    history.back();
+    var norm = name.toLowerCase();
+    var dup = null;
+    for(var i=0;i<titles.length;i++){
+      if(formId && titles[i].id===formId) continue;
+      if(String(titles[i].name||"").trim().toLowerCase()===norm){ dup = titles[i]; break; }
+    }
+    if(dup){ showDupWarning(dup, doSave); return; }
+    doSave();
   });
   document.getElementById("btnFormCancel").addEventListener("click", function(){ history.back(); });
   document.getElementById("btnFormDelete").addEventListener("click", function(){
