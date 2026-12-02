@@ -94,15 +94,25 @@
   body.light .dhead{color:#221100;}
   .drow.total{background:var(--card2);cursor:default;font-weight:800;}
   .drow.total .nm{text-align:right;color:var(--gold);}
-  /* slim dashboard table: narrower with small side margins, tighter rows */
+  /* slim dashboard table: narrower with small side margins, tighter rows.
+     Writing is smart and adjusted: category names show IN FULL — the name
+     font is a touch smaller, the Detail column gets the space (Quantity and
+     GBs columns are narrow), and a long name wraps to a second line instead
+     of being cut off with "…". */
   .dtable{margin:0 6px;}
-  .dtable .drow{padding:6px 12px;min-height:36px;}
-  .dtable .nm{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .dtable .qty{min-width:60px;}
+  .dtable .drow{padding:6px 10px;min-height:36px;gap:6px;}
+  .dtable .nm{font-size:13px;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;}
+  .dtable .qty{min-width:32px;font-size:13.5px;}
   .drow .gbs{min-width:76px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
-  .dtable .gbs{font-size:12px;}
+  .dtable .gbs{font-size:12px;min-width:52px;}
+  .dhead .nm{font-size:12.5px;}
   .dhead .qty,.dhead .gbs{font-size:11px;}
+  .drow.total .nm{font-size:13px;}
   .drow.total .gbs{font-weight:800;font-size:12px;}
+  /* Rejected / List rows below the table: same smart, compact sizing */
+  .drow.rejected,.drow.listrow{padding:8px 10px;min-height:40px;gap:6px;}
+  .drow.rejected .nm,.drow.listrow .nm{font-size:13.5px;line-height:1.25;white-space:normal;overflow-wrap:break-word;}
+  .drow.rejected .qty,.drow.listrow .qty{min-width:32px;font-size:13.5px;}
   .drow.rejected{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);}
   .drow.rejected .nm{color:var(--red);font-weight:700;}
   .drow.rejected .qty{color:var(--red);}
