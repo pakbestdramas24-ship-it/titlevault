@@ -52,8 +52,11 @@
   }
   .iconbtn:active{transform:scale(.96);}
 
-  /* centred page title in the header */
-  .ptitle{flex:1;min-width:0;text-align:center;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  /* centred page title in the header: name on top, small summary below */
+  .ptitle{flex:1;min-width:0;text-align:center;line-height:1.2;}
+  .pt-name{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .pt-sub{font-size:11px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .pt-sub:empty{display:none;}
 
   /* category initials dropdown cell in the header */
   .catdd{position:relative;flex:none;}
@@ -103,8 +106,11 @@
   .dtable .nm{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .dtable .qty{min-width:60px;}
   .drow .gbs{min-width:76px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
-  .dhead .qty,.dhead .gbs{font-size:13px;}
-  .drow.total .gbs{font-weight:800;}
+  .dtable .gbs{font-size:12px;}
+  .dhead .qty,.dhead .gbs{font-size:11px;}
+  .drow.total .gbs{font-weight:800;font-size:12px;}
+  /* slim "Dashboard" heading directly above the table */
+  .dash-head{font-size:15px;font-weight:800;margin:2px 8px 6px;}
   .drow.rejected{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);}
   .drow.rejected .nm{color:var(--red);font-weight:700;}
   .drow.rejected .qty{color:var(--red);}
@@ -135,10 +141,10 @@
   .poster .pe{font-size:38px;}
   .poster img{width:100%;height:100%;object-fit:contain;}
   .dname{font-size:16px;font-weight:800;margin:8px 2px 0;word-break:break-word;overflow-wrap:break-word;line-height:1.3;}
-  .fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding-top:2px;}
-  .frow{display:flex;gap:6px;font-size:14px;line-height:1.3;min-width:0;}
-  .frow .fl{width:58px;flex:none;color:var(--muted);font-weight:600;}
-  .frow .fv{flex:1;min-width:0;font-weight:600;word-break:break-word;overflow-wrap:anywhere;}
+  .fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-top:2px;}
+  .frow{display:flex;gap:5px;font-size:12.5px;line-height:1.3;min-width:0;}
+  .frow .fl{width:50px;flex:none;color:var(--muted);font-weight:600;font-size:11.5px;padding-top:1px;}
+  .frow .fv{flex:1;min-width:0;font-weight:600;word-break:normal;overflow-wrap:break-word;}
   .frow .fv.gold{color:var(--gold);}
   .story{margin-top:14px;}
   .story .sl{font-weight:700;margin:0 2px 6px;}
@@ -153,6 +159,9 @@
   .btn.goldb{background:var(--gold);border-color:var(--gold);color:var(--gold-t);}
   .btn.danger{background:transparent;border-color:var(--red);color:var(--red);}
   .btn:active{transform:scale(.98);}
+  /* detail page action buttons: slim, ~40px tall, tighter padding */
+  #view-detail .btnrow{gap:6px;margin-top:12px;}
+  #view-detail .btnrow .btn{flex:1 1 42%;min-height:40px;padding:5px 8px;font-size:14px;}
 
   /* FAB */
   .fab{
@@ -298,8 +307,9 @@
   .paper .pg{font-size:11px;color:#7a8199;margin-top:1px;}
   .paper .prule{height:3px;background:var(--gold);border-radius:2px;margin:9px 0 0;}
   .ptable{width:100%;border-collapse:collapse;margin-top:9px;font-size:12.5px;table-layout:fixed;}
-  .ptable th,.ptable td{border:1px solid #d8dce8;padding:5px 7px;text-align:left;vertical-align:top;word-break:break-word;overflow-wrap:anywhere;line-height:1.3;}
-  .ptable th{background:var(--gold);color:var(--gold-t);font-weight:800;font-size:12px;}
+  .ptable th,.ptable td{border:1px solid #d8dce8;padding:5px 6px;text-align:left;vertical-align:top;word-break:normal;overflow-wrap:break-word;line-height:1.3;}
+  .ptable th{background:var(--gold);color:var(--gold-t);font-weight:800;font-size:11.5px;white-space:nowrap;}
+  .ptable td.nowrap{white-space:nowrap;}
   .ptable tr.alt td{background:#f8f9fc;}
   .ptable tr.pg-row td{background:#eef0f6;font-weight:800;}
   .ptable td.pr{color:#a9760a;font-weight:700;}
@@ -318,6 +328,18 @@
     max-width:88vw;text-align:center;
   }
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  /* lock screen */
+  .lockscreen{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;}
+  .lockscreen[hidden]{display:none;}
+  .lockbox{width:100%;max-width:320px;text-align:center;}
+  .lockmark{width:56px;height:56px;margin:0 auto 10px;border-radius:14px;background:linear-gradient(145deg,var(--red),#8f1620);display:flex;align-items:center;justify-content:center;font-size:28px;box-shadow:var(--shadow);}
+  .locktitle{font-size:18px;font-weight:800;margin-bottom:14px;}
+  .lockbox input{width:100%;background:var(--input);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;outline:none;text-align:center;font-size:16px;margin-bottom:8px;color:var(--text);}
+  .lockbox input:focus{border-color:var(--gold);}
+  .lockbox .btn{margin-bottom:8px;}
+  .locklink{background:none;border:none;color:var(--gold);font-weight:700;min-height:36px;}
+  .lockq{font-weight:700;margin:0 0 8px;color:var(--muted);}
   .view{display:none;}
   .view.active{display:block;}
   input[type="file"].hidden{display:none;}
@@ -331,7 +353,7 @@
 <body>
   <div class="topbar">
     <div class="brand"><span class="mark">🎬</span><span>Title<b>Vault</b></span></div>
-    <div class="ptitle" id="pageTitle">Dashboard</div>
+    <div class="ptitle"><div class="pt-name" id="pageTitle">All</div><div class="pt-sub" id="pageSub"></div></div>
     <div class="catdd">
       <button class="catcell" id="catCell" aria-haspopup="listbox" aria-expanded="false"><span id="catCellVal">All</span><span class="dd-caret">▾</span></button>
       <div class="catpanel" id="catPanel" hidden></div>
@@ -343,6 +365,7 @@
   <main class="wrap">
     <!-- DASHBOARD -->
     <section class="view" id="view-dashboard">
+      <div class="dash-head">Dashboard</div>
       <div class="dtable" id="dashTable"></div>
       <div class="drow rejected" id="dashRejected" role="button" tabindex="0">
         <span class="nm">🚫 Rejected</span>
@@ -363,7 +386,7 @@
 
     <!-- ALL TITLES LIST -->
     <section class="view" id="view-all">
-      <h1 class="page">All Titles</h1>
+      <h1 class="page">To Download</h1>
       <div class="ltable" id="allTable"></div>
     </section>
 
@@ -388,6 +411,7 @@
       </div>
       <div class="btnrow">
         <button class="btn goldb" id="btnEdit">✏️ Edit</button>
+        <button class="btn" id="btnStatusToggle">⬇️ Mark as To Download</button>
         <button class="btn" id="btnRejectToggle">🚫 Mark as Rejected</button>
         <button class="btn danger" id="btnDelete">🗑 Delete</button>
       </div>
@@ -410,6 +434,13 @@
             <label for="fRating">Rating</label>
             <input id="fRating" type="text" inputmode="decimal" placeholder="e.g. 9.2/10" />
           </div>
+        </div>
+        <div class="fld">
+          <label for="fStatus">Status</label>
+          <select id="fStatus">
+            <option value="downloaded">Downloaded</option>
+            <option value="todo">To Download</option>
+          </select>
         </div>
         <div class="form-row">
           <div class="fld">
@@ -530,9 +561,31 @@
       <button class="setbtn" id="btnBackup">⬇️ Backup — Export JSON File</button>
       <button class="setbtn" id="btnRestore">⬆️ Restore — Import JSON File</button>
       <button class="setbtn" id="btnPdf">📄 Export as PDF</button>
+      <h2 class="sec">Security</h2>
+      <div class="setrow">
+        <span class="sl2">🔒 App Lock (PIN)</span>
+        <label class="switch">
+          <input type="checkbox" id="lockToggle" />
+          <span class="tr"></span>
+        </label>
+      </div>
+      <div id="lockExtra" style="display:none;">
+        <button class="setbtn" id="btnChangePin">🔑 Change PIN</button>
+        <div class="setrow">
+          <span class="sl2">👆 Unlock with Fingerprint</span>
+          <label class="switch">
+            <input type="checkbox" id="fpToggle" />
+            <span class="tr"></span>
+          </label>
+        </div>
+        <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
+      </div>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">1.0</span>
+        <span class="sv">2.1</span>
+      </div>
+      <div class="setrow">
+        <span class="sl2">Developed by Muhammad Imran Khan</span>
       </div>
     </section>
 
@@ -575,6 +628,65 @@
   </div>
   <div class="toast" id="toast"></div>
 
+  <!-- LOCK SCREEN -->
+  <div class="lockscreen" id="lockScreen" hidden>
+    <div class="lockbox">
+      <div class="lockmark">🎬</div>
+      <div class="locktitle">TitleVault is locked</div>
+      <div id="lockPinState">
+        <input id="lockPin" type="password" inputmode="numeric" maxlength="4" placeholder="Enter 4-digit PIN" aria-label="PIN" />
+        <button class="btn primary" id="btnUnlock" style="width:100%;">Unlock</button>
+        <button class="btn" id="btnFpUnlock" style="width:100%;" hidden>👆 Unlock with Fingerprint</button>
+        <button class="locklink" id="btnForgot">Forgot PIN?</button>
+      </div>
+      <div id="lockForgotState" hidden>
+        <p class="lockq" id="lockQuestion"></p>
+        <input id="lockAnswer" type="text" placeholder="Your answer" aria-label="Security answer" />
+        <button class="btn primary" id="btnVerifyAnswer" style="width:100%;">Verify Answer</button>
+        <div id="lockResetWrap" hidden>
+          <input id="lockNewPin" type="password" inputmode="numeric" maxlength="4" placeholder="New 4-digit PIN" aria-label="New PIN" style="margin-top:8px;" />
+          <input id="lockConfPin" type="password" inputmode="numeric" maxlength="4" placeholder="Confirm new PIN" aria-label="Confirm new PIN" />
+          <button class="btn primary" id="btnResetPin" style="width:100%;">Set New PIN &amp; Unlock</button>
+        </div>
+        <button class="locklink" id="btnForgotBack">← Back to PIN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN MODAL (settings: set up / change / turn off) -->
+  <div class="modal" id="pinModal">
+    <div class="mbox">
+      <p id="pinModalTitle" style="font-size:16px;font-weight:800;"></p>
+      <div class="form" style="gap:8px;margin-bottom:12px;">
+        <div class="fld" id="pmCurWrap">
+          <label for="pmCur">Current PIN</label>
+          <input id="pmCur" type="password" inputmode="numeric" maxlength="4" placeholder="4-digit PIN" />
+        </div>
+        <div class="fld" id="pmNewWrap">
+          <label for="pmNew">New PIN</label>
+          <input id="pmNew" type="password" inputmode="numeric" maxlength="4" placeholder="4-digit PIN" />
+        </div>
+        <div class="fld" id="pmConfWrap">
+          <label for="pmConf">Confirm PIN</label>
+          <input id="pmConf" type="password" inputmode="numeric" maxlength="4" placeholder="Repeat PIN" />
+        </div>
+        <div class="fld" id="pmQWrap">
+          <label for="pmQuestion">Security question (for Forgot PIN)</label>
+          <select id="pmQuestion"></select>
+        </div>
+        <div class="fld" id="pmAWrap">
+          <label for="pmAnswer">Answer</label>
+          <input id="pmAnswer" type="text" placeholder="Your answer" />
+        </div>
+        <p class="hint" id="pmErr" style="color:var(--red);margin:0;"></p>
+      </div>
+      <div class="btnrow" style="margin-top:0;">
+        <button class="btn primary" id="pmOk">Save</button>
+        <button class="btn" id="pmCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 (function(){
@@ -597,7 +709,7 @@
   function seed(){
     return [{ id:"seed-money-heist", name:"Money Heist 2018 S01", category:"English Seasons",
       genre:"Crime, Thriller", rating:"9.2/10", channel:"Netflix", quality:"Webdl mp4",
-      duration:"10 hrs", drive:"1 TB", mbs:null, story:"", poster:"", rejected:false }];
+      duration:"10 hrs", drive:"1 TB", mbs:null, story:"", poster:"", rejected:false, status:"downloaded" }];
   }
   function load(){
     try{
@@ -611,6 +723,9 @@
   var titles = load();
 
   function byId(id){ for(var i=0;i<titles.length;i++) if(titles[i].id===id) return titles[i]; return null; }
+  /* Status: "todo" = To Download (not downloaded yet). Anything else —
+     including titles saved before Status existed — counts as Downloaded. */
+  function isTodo(t){ return !!t && t.status === "todo"; }
   function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
   function uid(){ return "t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 
@@ -676,13 +791,13 @@
   });
 
   /* ---------- dashboard ---------- */
-  function count(cat){ return titles.filter(function(t){ return t.category===cat && !t.rejected; }).length; }
+  function count(cat){ return titles.filter(function(t){ return t.category===cat && !t.rejected && !isTodo(t); }).length; }
   /* Dashboard GBs come from the titles' typed MBs values: sum of MBs in the
      category / 1024, shown with up to 1 decimal (trailing .0 trimmed). */
   function titleMB(t){ var v = parseFloat(t.mbs); return isNaN(v) ? 0 : v; }
   function catMB(cat){
     var n = 0;
-    titles.forEach(function(t){ if(t.category===cat && !t.rejected) n += titleMB(t); });
+    titles.forEach(function(t){ if(t.category===cat && !t.rejected && !isTodo(t)) n += titleMB(t); });
     return n;
   }
   function fmtGB(mb){
@@ -691,6 +806,7 @@
     if(!gb) return "0";
     return (gb % 1 === 0 ? gb.toLocaleString("en-US") : gb.toFixed(1)) + " GB";
   }
+  function gbText(mb){ var g = fmtGB(mb); return g === "0" ? "0 GB" : g; }
   function renderDashboard(){
     var html = '<div class="drow dhead"><span class="nm">Detail</span><span class="qty">Quantity</span><span class="gbs">GBs</span></div>';
     var total = 0, totalMB = 0;
@@ -708,14 +824,14 @@
       r.addEventListener("keydown", function(e){ if(e.key==="Enter") open(); });
     });
     document.getElementById("rejQty").textContent = titles.filter(function(t){return t.rejected;}).length;
-    document.getElementById("listQty").textContent = total;
+    document.getElementById("listQty").textContent = titles.filter(function(t){ return isTodo(t) && !t.rejected; }).length;
   }
   document.getElementById("dashRejected").addEventListener("click", function(){ go({view:"rejected"}); });
   document.getElementById("dashList").addEventListener("click", function(){ go({view:"all"}); });
 
   /* ---------- list ---------- */
   function renderList(cat){
-    var items = titles.filter(function(t){ return t.category===cat && !t.rejected; });
+    var items = titles.filter(function(t){ return t.category===cat && !t.rejected && !isTodo(t); });
     items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
     var lt = document.getElementById("listTable");
     if(!items.length){
@@ -734,13 +850,13 @@
     });
   }
 
-  /* ---------- all titles list ---------- */
+  /* ---------- to-download list (the Dashboard "List" row) ---------- */
   function renderAllList(){
-    var items = titles.filter(function(t){ return !t.rejected; });
+    var items = titles.filter(function(t){ return isTodo(t) && !t.rejected; });
     items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
     var lt = document.getElementById("allTable");
     if(!items.length){
-      lt.innerHTML = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Location</span></div><div class="empty">No titles yet.</div>';
+      lt.innerHTML = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Location</span></div><div class="empty">No titles to download.</div>';
       return;
     }
     var html = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Location</span></div>';
@@ -790,7 +906,7 @@
     var rows = [
       ["Genre", t.genre], ["Channel", t.channel], ["Quality", t.quality],
       ["Rating", t.rating, true], ["Duration", t.duration],
-      ["Category", t.category], ["Location", t.drive], ["MBs", fmtMBs(t)]
+      ["Category", t.category], ["Status", isTodo(t) ? "To Download" : "Downloaded"], ["Location", t.drive], ["MBs", fmtMBs(t)]
     ];
     document.getElementById("dFields").innerHTML = rows.map(function(r){
       return '<div class="frow"><span class="fl">'+r[0]+'</span><span class="fv'+(r[2]?' gold':'')+'">'+esc(r[1]||"—")+'</span></div>';
@@ -799,6 +915,7 @@
     st.textContent = t.story || "No story line added.";
     st.classList.toggle("blank", !t.story);
     document.getElementById("btnRejectToggle").textContent = t.rejected ? "↩️ Restore" : "🚫 Mark as Rejected";
+    document.getElementById("btnStatusToggle").textContent = isTodo(t) ? "✅ Mark as Downloaded" : "⬇️ Mark as To Download";
   }
   document.getElementById("dPoster").addEventListener("click", function(){
     posterTarget = "detail";
@@ -806,6 +923,12 @@
   });
   document.getElementById("btnEdit").addEventListener("click", function(){
     if(detailId) go({view:"form", id:detailId, cat:cur.cat});
+  });
+  document.getElementById("btnStatusToggle").addEventListener("click", function(){
+    var t = byId(detailId); if(!t) return;
+    t.status = isTodo(t) ? "downloaded" : "todo"; save(titles);
+    toast(isTodo(t) ? "Moved to List (To Download)." : "Marked as Downloaded ✓");
+    renderDetail(detailId);
   });
   document.getElementById("btnRejectToggle").addEventListener("click", function(){
     var t = byId(detailId); if(!t) return;
@@ -1153,6 +1276,7 @@
     document.getElementById("formTitle").textContent = t ? "Edit Title" : "Add Title";
     document.getElementById("fName").value = t ? t.name : "";
     catSel.value = t ? t.category : (state.cat || CATS[0]);
+    document.getElementById("fStatus").value = isTodo(t) ? "todo" : "downloaded";
     closeAllPanels();
     setGenreFromString(t ? (t.genre||"") : "");
     document.getElementById("fRating").value = t ? (t.rating||"") : "";
@@ -1204,6 +1328,7 @@
       quality:qualityValue(),
       duration:fmtDuration(document.getElementById("fDuration").value),
       drive:document.getElementById("fDrive").value.trim(),
+      status:document.getElementById("fStatus").value,
       mbs:parseMBs(),
       story:document.getElementById("fStory").value.trim(),
       poster:formPoster
@@ -1306,7 +1431,7 @@
         titles = arr.filter(function(t){ return t && t.name && CATS.indexOf(t.category)>-1; }).map(function(t){
           return { id:t.id||uid(), name:String(t.name), category:t.category,
             genre:t.genre||"", rating:t.rating||"", channel:t.channel||"", quality:t.quality||"",
-            duration:t.duration||"", drive:t.drive||"", mbs:(t.mbs!=null && !isNaN(parseFloat(t.mbs))) ? parseFloat(t.mbs) : null, story:t.story||"",
+            duration:t.duration||"", drive:t.drive||"", status:t.status==="todo" ? "todo" : "downloaded", mbs:(t.mbs!=null && !isNaN(parseFloat(t.mbs))) ? parseFloat(t.mbs) : null, story:t.story||"",
             poster:(typeof t.poster==="string" && /^data:image\/(jpeg|png|webp|gif);base64,/.test(t.poster)) ? t.poster : "",
             rejected:!!t.rejected };
         });
@@ -1333,7 +1458,7 @@
     var cats = sel ? [sel] : CATS;
     var out = [];
     cats.forEach(function(c){
-      var items = titles.filter(function(t){ return t.category===c && !t.rejected; });
+      var items = titles.filter(function(t){ return t.category===c && !t.rejected && !isTodo(t); });
       items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
       if(items.length) out.push({cat:c, items:items});
     });
@@ -1359,12 +1484,12 @@
     if(!total){
       html += '<div class="pempty">No titles found.</div>';
     }else{
-      html += '<table class="ptable"><colgroup><col style="width:42%"><col style="width:25%"><col style="width:12%"><col style="width:21%"></colgroup>'
-        + '<thead><tr><th>Name</th><th>Genre</th><th>Rating</th><th>Channel</th></tr></thead><tbody>';
+      html += '<table class="ptable"><colgroup><col style="width:29%"><col style="width:20%"><col style="width:16%"><col style="width:14%"><col style="width:21%"></colgroup>'
+        + '<thead><tr><th>Name</th><th>Genre</th><th>Rating</th><th>GBs</th><th>Channel</th></tr></thead><tbody>';
       groups.forEach(function(g){
-        if(!sel) html += '<tr class="pg-row"><td colspan="4">'+esc(g.cat)+' ('+g.items.length+')</td></tr>';
+        if(!sel) html += '<tr class="pg-row"><td colspan="5">'+esc(g.cat)+' ('+g.items.length+')</td></tr>';
         g.items.forEach(function(t, i){
-          html += '<tr'+(i%2?' class="alt"':'')+'><td>'+esc(t.name)+'</td><td>'+esc(t.genre||"—")+'</td><td class="pr">'+esc(t.rating||"—")+'</td><td>'+esc(t.channel||"—")+'</td></tr>';
+          html += '<tr'+(i%2?' class="alt"':'')+'><td>'+esc(t.name)+'</td><td>'+esc(t.genre||"—")+'</td><td class="pr nowrap">'+esc(t.rating||"—")+'</td><td>'+esc(fmtGB(titleMB(t)))+'</td><td>'+esc(t.channel||"—")+'</td></tr>';
         });
       });
       html += '</tbody></table>';
@@ -1385,8 +1510,8 @@
     var total = pdfTotal(groups);
     var doc = new window.jspdf.jsPDF({ unit:"mm", format:"a4" });
     var M = 14, PW = 210, PH = 297, W = PW - M*2, BOT = PH - M;
-    var COLS = [76, 46, 22, 38]; /* Name | Genre | Rating | Channel = 182mm */
-    var HEADS = ["Name", "Genre", "Rating", "Channel"];
+    var COLS = [62, 38, 22, 22, 38]; /* Name | Genre | Rating | GBs | Channel = 182mm */
+    var HEADS = ["Name", "Genre", "Rating", "GBs", "Channel"];
     var LINE = 4.3, y = 16, x, i, j;
 
     /* title block */
@@ -1409,7 +1534,7 @@
       doc.setFillColor(242, 178, 52); doc.rect(M, y, W, 7.4, "F");
       doc.setDrawColor(216, 220, 232); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(26, 20, 5);
       x = M;
-      for(i = 0; i < 4; i++){
+      for(i = 0; i < 5; i++){
         doc.rect(x, y, COLS[i], 7.4);
         doc.text(HEADS[i], x + 2, y + 5);
         x += COLS[i];
@@ -1434,7 +1559,7 @@
           y += 7;
         }
         g.items.forEach(function(t, ri){
-          var cells = [t.name || "—", t.genre || "—", t.rating || "—", t.channel || "—"];
+          var cells = [t.name || "—", t.genre || "—", t.rating || "—", fmtGB(titleMB(t)), t.channel || "—"];
           doc.setFont("helvetica", "normal"); doc.setFontSize(10);
           var lines = cells.map(function(c, ci){ return doc.splitTextToSize(c, COLS[ci] - 4); });
           var n = 1;
@@ -1444,7 +1569,7 @@
           if(ri % 2){ doc.setFillColor(248, 249, 252); doc.rect(M, y, W, h, "F"); }
           doc.setDrawColor(216, 220, 232);
           x = M;
-          for(i = 0; i < 4; i++){
+          for(i = 0; i < 5; i++){
             doc.rect(x, y, COLS[i], h);
             doc.setTextColor.apply(doc, i === 2 ? [169, 118, 10] : [23, 27, 42]);
             if(i === 2) doc.setFont("helvetica", "bold"); else doc.setFont("helvetica", "normal");
@@ -1508,10 +1633,29 @@
   function updateHeader(state){
     if(state.view==="list" && state.cat) hdrCat = state.cat;
     else if(state.view==="dashboard" || state.view==="all") hdrCat = null;
-    var title = "Dashboard";
-    if(state.view==="list") title = state.cat || "List";
-    else if(state.view==="all") title = "All Titles";
-    else if(state.view==="rejected") title = "Rejected";
+    var title = "All", sub = "";
+    if(state.view==="dashboard"){
+      var dn = 0, dmb = 0;
+      titles.forEach(function(t){ if(!t.rejected && !isTodo(t)){ dn++; dmb += titleMB(t); } });
+      sub = dn + (dn===1 ? " title" : " titles") + " • " + gbText(dmb);
+    }
+    else if(state.view==="list"){
+      title = state.cat || "List";
+      if(state.cat){
+        var cn = count(state.cat);
+        sub = cn + (cn===1 ? " title" : " titles") + " • " + gbText(catMB(state.cat));
+      }
+    }
+    else if(state.view==="all"){
+      title = "List";
+      var ln = titles.filter(function(t){ return isTodo(t) && !t.rejected; }).length;
+      sub = ln + (ln===1 ? " title" : " titles");
+    }
+    else if(state.view==="rejected"){
+      title = "Rejected";
+      var rn = titles.filter(function(t){ return t.rejected; }).length;
+      sub = rn + (rn===1 ? " title" : " titles");
+    }
     else if(state.view==="search") title = "Search";
     else if(state.view==="settings") title = "Settings";
     else if(state.view==="pdf") title = "PDF Report";
@@ -1521,6 +1665,7 @@
       title = t ? t.name : "Detail";
     }
     document.getElementById("pageTitle").textContent = title;
+    document.getElementById("pageSub").textContent = sub;
     document.getElementById("catCellVal").textContent = hdrCat ? catInitials(hdrCat) : "All";
     markCatPanelSelection();
   }
@@ -1559,12 +1704,245 @@
   document.getElementById("catPanel").addEventListener("click", function(e){ e.stopPropagation(); });
   document.addEventListener("click", function(){ closeCatPanel(); });
 
+  /* ---------- security: PIN lock + fingerprint ----------
+     Lock settings live under their OWN localStorage key — never inside the
+     titles data — so Backup/Restore can never carry a lock in or out, and
+     restoring a backup can never lock him out. The fingerprint credential
+     is device-bound (WebAuthn platform authenticator) and is not backed
+     up either. The PIN always stays as the fallback. */
+  var LKEY = "titlevault-lock";
+  function hashStr(s){
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    s = String(s);
+    for(var i = 0; i < s.length; i++){
+      var ch = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(16) + ":" + (h1 >>> 0).toString(16);
+  }
+  function loadLock(){
+    try{
+      var r = localStorage.getItem(LKEY);
+      var o = r ? JSON.parse(r) : null;
+      return (o && o.pin) ? o : null;
+    }catch(e){ return null; }
+  }
+  var lock = loadLock();
+  function saveLock(){
+    try{
+      if(lock) localStorage.setItem(LKEY, JSON.stringify(lock));
+      else localStorage.removeItem(LKEY);
+    }catch(e){}
+  }
+  function lockOn(){ return !!lock; }
+  function validPin(v){ return /^\d{4}$/.test(v); }
+
+  var SEC_QS = ["What is your mother's name?", "What was the name of your first school?", "What is your favourite movie?", "In which city were you born?", "What is your pet's name?"];
+  document.getElementById("pmQuestion").innerHTML = SEC_QS.map(function(q){
+    return '<option value="'+esc(q)+'">'+esc(q)+'</option>';
+  }).join("");
+
+  /* fingerprint support (platform authenticator via WebAuthn) */
+  var fpSupported = false;
+  function refreshFpBtn(){
+    document.getElementById("btnFpUnlock").hidden = !(lockOn() && lock.fp && lock.cred && fpSupported);
+  }
+  function syncSecurityUI(){
+    document.getElementById("lockToggle").checked = lockOn();
+    document.getElementById("lockExtra").style.display = lockOn() ? "" : "none";
+    var ft = document.getElementById("fpToggle");
+    ft.checked = !!(lock && lock.fp);
+    ft.disabled = !fpSupported;
+    document.getElementById("fpNote").textContent = !fpSupported
+      ? "Fingerprint not available on this device."
+      : (lock && lock.fp
+          ? "Fingerprint is on. Your PIN still works as a backup."
+          : "Unlock with your fingerprint on the lock screen. Your PIN still works as a backup.");
+    refreshFpBtn();
+  }
+  if(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create){
+    try{
+      PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function(ok){
+        fpSupported = !!ok; syncSecurityUI();
+      }).catch(function(){});
+    }catch(e){}
+  }
+
+  /* PIN inputs accept digits only */
+  ["pmCur","pmNew","pmConf","lockPin","lockNewPin","lockConfPin"].forEach(function(id){
+    document.getElementById(id).addEventListener("input", function(){
+      this.value = this.value.replace(/\D/g, "").slice(0, 4);
+    });
+  });
+
+  /* settings PIN modal: modes "setup" (new lock), "off" (verify + disable),
+     "change" (verify current + set new) */
+  var pmMode = null;
+  function openPinModal(mode){
+    pmMode = mode;
+    ["pmCur","pmNew","pmConf","pmAnswer"].forEach(function(id){ document.getElementById(id).value = ""; });
+    document.getElementById("pmErr").textContent = "";
+    var isSetup = mode === "setup", isOff = mode === "off";
+    document.getElementById("pinModalTitle").textContent = isSetup ? "Set a 4-digit PIN" : (isOff ? "Turn off App Lock" : "Change PIN");
+    document.getElementById("pmCurWrap").style.display = isSetup ? "none" : "";
+    document.getElementById("pmNewWrap").style.display = isOff ? "none" : "";
+    document.getElementById("pmConfWrap").style.display = isOff ? "none" : "";
+    document.getElementById("pmQWrap").style.display = isSetup ? "" : "none";
+    document.getElementById("pmAWrap").style.display = isSetup ? "" : "none";
+    document.getElementById("pmOk").textContent = isSetup ? "Set PIN" : (isOff ? "Turn Off Lock" : "Change PIN");
+    document.getElementById("pinModal").classList.add("open");
+    setTimeout(function(){ document.getElementById(isSetup ? "pmNew" : "pmCur").focus(); }, 60);
+  }
+  function closePinModal(){
+    document.getElementById("pinModal").classList.remove("open");
+    pmMode = null;
+    syncSecurityUI(); /* reverts the toggles if the modal was cancelled */
+  }
+  function pmError(msg){ document.getElementById("pmErr").textContent = msg; }
+  document.getElementById("pmCancel").addEventListener("click", closePinModal);
+  document.getElementById("pinModal").addEventListener("click", function(e){ if(e.target === this) closePinModal(); });
+  document.getElementById("pmOk").addEventListener("click", function(){
+    var cur = document.getElementById("pmCur").value,
+        nw = document.getElementById("pmNew").value,
+        cf = document.getElementById("pmConf").value;
+    if(pmMode === "setup"){
+      if(!validPin(nw)) return pmError("PIN must be exactly 4 digits.");
+      if(nw !== cf) return pmError("PINs do not match — type the same PIN twice.");
+      var ans = document.getElementById("pmAnswer").value.trim();
+      if(!ans) return pmError("Please answer the security question — it is the only way back in if you forget the PIN.");
+      lock = { pin:hashStr(nw), q:document.getElementById("pmQuestion").value, a:hashStr(ans.toLowerCase()), fp:false, cred:"" };
+      saveLock(); closePinModal();
+      toast("App lock is on 🔒");
+    }else if(pmMode === "off"){
+      if(!lock || hashStr(cur) !== lock.pin) return pmError("Wrong PIN.");
+      lock = null; saveLock(); closePinModal();
+      toast("App lock is off.");
+    }else if(pmMode === "change"){
+      if(!lock || hashStr(cur) !== lock.pin) return pmError("Current PIN is wrong.");
+      if(!validPin(nw)) return pmError("New PIN must be exactly 4 digits.");
+      if(nw !== cf) return pmError("New PINs do not match.");
+      lock.pin = hashStr(nw); saveLock(); closePinModal();
+      toast("PIN changed ✓");
+    }
+  });
+  document.getElementById("lockToggle").addEventListener("change", function(){
+    openPinModal(this.checked ? "setup" : "off");
+  });
+  document.getElementById("btnChangePin").addEventListener("click", function(){ openPinModal("change"); });
+
+  /* fingerprint enrol / remove */
+  function b64url(buf){
+    var b = new Uint8Array(buf), s = "";
+    for(var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function unb64url(str){
+    str = String(str).replace(/-/g, "+").replace(/_/g, "/");
+    while(str.length % 4) str += "=";
+    var bin = atob(str), b = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    return b.buffer;
+  }
+  function randBytes(n){ var b = new Uint8Array(n); crypto.getRandomValues(b); return b; }
+  document.getElementById("fpToggle").addEventListener("change", function(){
+    if(!lockOn()){ syncSecurityUI(); return; }
+    if(!this.checked){
+      lock.fp = false; lock.cred = ""; saveLock(); syncSecurityUI();
+      toast("Fingerprint unlock off.");
+      return;
+    }
+    if(!fpSupported){ toast("Fingerprint not available on this device."); syncSecurityUI(); return; }
+    try{
+      navigator.credentials.create({ publicKey:{
+        challenge: randBytes(32),
+        rp: { name:"TitleVault" },
+        user: { id: randBytes(16), name:"titlevault", displayName:"TitleVault" },
+        pubKeyCredParams: [{ type:"public-key", alg:-7 }, { type:"public-key", alg:-257 }],
+        authenticatorSelection: { authenticatorAttachment:"platform", userVerification:"required" },
+        timeout: 60000
+      }}).then(function(cred){
+        if(!lock) return;
+        lock.cred = b64url(cred.rawId); lock.fp = true; saveLock(); syncSecurityUI();
+        toast("Fingerprint unlock on 👆");
+      }).catch(function(){ toast("Fingerprint setup failed — PIN still works."); syncSecurityUI(); });
+    }catch(e){ toast("Fingerprint not available on this device."); syncSecurityUI(); }
+  });
+
+  /* lock screen */
+  function showLock(){
+    if(!lockOn()) return;
+    document.getElementById("lockPinState").hidden = false;
+    document.getElementById("lockForgotState").hidden = true;
+    document.getElementById("lockResetWrap").hidden = true;
+    ["lockPin","lockAnswer","lockNewPin","lockConfPin"].forEach(function(id){ document.getElementById(id).value = ""; });
+    refreshFpBtn();
+    document.getElementById("lockScreen").hidden = false;
+    setTimeout(function(){ document.getElementById("lockPin").focus(); }, 60);
+  }
+  function hideLock(){ document.getElementById("lockScreen").hidden = true; }
+  function tryUnlock(){
+    var v = document.getElementById("lockPin").value;
+    if(lock && hashStr(v) === lock.pin){ hideLock(); toast("Unlocked ✓"); }
+    else { toast("Wrong PIN."); document.getElementById("lockPin").value = ""; }
+  }
+  document.getElementById("btnUnlock").addEventListener("click", tryUnlock);
+  document.getElementById("lockPin").addEventListener("input", function(){ if(this.value.length === 4) tryUnlock(); });
+  document.getElementById("lockPin").addEventListener("keydown", function(e){ if(e.key === "Enter") tryUnlock(); });
+  document.getElementById("btnFpUnlock").addEventListener("click", function(){
+    if(!lock || !lock.cred) return;
+    try{
+      navigator.credentials.get({ publicKey:{
+        challenge: randBytes(32),
+        allowCredentials: [{ type:"public-key", id: unb64url(lock.cred) }],
+        userVerification: "required",
+        timeout: 60000
+      }}).then(function(){ hideLock(); toast("Unlocked ✓"); })
+        .catch(function(){ toast("Fingerprint failed — use your PIN."); });
+    }catch(e){ toast("Fingerprint failed — use your PIN."); }
+  });
+  document.getElementById("btnForgot").addEventListener("click", function(){
+    if(!lock) return;
+    document.getElementById("lockQuestion").textContent = lock.q;
+    document.getElementById("lockPinState").hidden = true;
+    document.getElementById("lockForgotState").hidden = false;
+    document.getElementById("lockResetWrap").hidden = true;
+    document.getElementById("lockAnswer").value = "";
+    setTimeout(function(){ document.getElementById("lockAnswer").focus(); }, 60);
+  });
+  document.getElementById("btnForgotBack").addEventListener("click", function(){
+    document.getElementById("lockForgotState").hidden = true;
+    document.getElementById("lockPinState").hidden = false;
+  });
+  document.getElementById("btnVerifyAnswer").addEventListener("click", function(){
+    var ans = document.getElementById("lockAnswer").value.trim().toLowerCase();
+    if(lock && ans && hashStr(ans) === lock.a){
+      document.getElementById("lockResetWrap").hidden = false;
+      toast("Answer correct — set a new PIN.");
+      setTimeout(function(){ document.getElementById("lockNewPin").focus(); }, 60);
+    }else{
+      toast("Wrong answer — still locked.");
+    }
+  });
+  document.getElementById("btnResetPin").addEventListener("click", function(){
+    var nw = document.getElementById("lockNewPin").value, cf = document.getElementById("lockConfPin").value;
+    if(!validPin(nw)){ toast("PIN must be exactly 4 digits."); return; }
+    if(nw !== cf){ toast("PINs do not match."); return; }
+    if(!lock) return;
+    lock.pin = hashStr(nw); saveLock();
+    hideLock(); toast("PIN reset — unlocked ✓");
+  });
+
   /* ---------- start ---------- */
   buildCatPanel();
   renderDashboard();
   show("dashboard");
   updateHeader({view:"dashboard"});
   history.replaceState({view:"dashboard"},"");
+  syncSecurityUI();
+  showLock();
 })();
 </script>
 </body>
