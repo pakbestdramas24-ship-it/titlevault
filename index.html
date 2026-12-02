@@ -33,24 +33,54 @@
   /* top bar */
   .topbar{
     position:sticky;top:0;z-index:30;background:var(--bg);
-    display:flex;align-items:center;gap:8px;
-    padding:10px 12px 8px;max-width:560px;margin:0 auto;
+    display:flex;align-items:center;gap:5px;
+    padding:10px 8px 8px;max-width:560px;margin:0 auto;
   }
-  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:19px;letter-spacing:.2px;}
+  .brand{display:flex;align-items:center;gap:6px;font-weight:800;font-size:16px;letter-spacing:.2px;flex:none;}
   .brand .mark{
-    width:32px;height:32px;border-radius:8px;flex:none;
+    width:28px;height:28px;border-radius:7px;flex:none;
     background:linear-gradient(145deg,var(--red),#8f1620);
-    display:flex;align-items:center;justify-content:center;font-size:17px;
+    display:flex;align-items:center;justify-content:center;font-size:15px;
     box-shadow:var(--shadow);
   }
   .brand b{color:var(--gold);font-weight:800;}
   .spacer{flex:1;}
   .iconbtn{
-    width:40px;height:40px;min-height:40px;border-radius:10px;border:1px solid var(--line);
+    width:38px;height:38px;min-height:38px;border-radius:10px;border:1px solid var(--line);
     background:var(--card);display:flex;align-items:center;justify-content:center;
-    font-size:18px;padding:0;
+    font-size:17px;padding:0;flex:none;
   }
   .iconbtn:active{transform:scale(.96);}
+
+  /* centred page title in the header */
+  .ptitle{flex:1;min-width:0;text-align:center;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+  /* category initials dropdown cell in the header */
+  .catdd{position:relative;flex:none;}
+  .catcell{
+    display:flex;align-items:center;gap:4px;min-height:34px;padding:5px 7px;
+    border:1px solid var(--line);border-radius:9px;background:var(--card);
+    font-weight:800;font-size:13px;
+  }
+  .catcell:active{transform:scale(.96);}
+  .catpanel{
+    position:absolute;top:calc(100% + 6px);right:0;width:250px;max-width:78vw;max-height:62vh;overflow-y:auto;
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    box-shadow:var(--shadow);padding:6px;z-index:60;
+  }
+  .catpanel[hidden]{display:none;}
+  .catopt{
+    display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:none;
+    border-radius:8px;padding:8px 10px;min-height:40px;text-align:left;font-weight:600;font-size:14px;
+  }
+  .catopt:active{background:var(--card2);}
+  .catopt.selected{background:var(--card2);}
+  .catopt .ot2{flex:1;word-break:break-word;}
+  .catbadge{
+    flex:none;min-width:36px;text-align:center;background:var(--card2);
+    border:1px solid var(--line);border-radius:6px;padding:2px 5px;
+    font-size:11px;font-weight:800;color:var(--gold);
+  }
 
   h1.page{font-size:21px;margin:8px 2px 10px;font-weight:800;}
   h2.sec{font-size:15px;margin:16px 2px 8px;font-weight:700;}
@@ -67,6 +97,14 @@
   body.light .dhead{color:#221100;}
   .drow.total{background:var(--card2);cursor:default;font-weight:800;}
   .drow.total .nm{text-align:right;color:var(--gold);}
+  /* slim dashboard table: narrower with small side margins, tighter rows */
+  .dtable{margin:0 6px;}
+  .dtable .drow{padding:6px 12px;min-height:36px;}
+  .dtable .nm{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .dtable .qty{min-width:60px;}
+  .drow .gbs{min-width:76px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
+  .dhead .qty,.dhead .gbs{font-size:13px;}
+  .drow.total .gbs{font-weight:800;}
   .drow.rejected{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);}
   .drow.rejected .nm{color:var(--red);font-weight:700;}
   .drow.rejected .qty{color:var(--red);}
@@ -274,7 +312,11 @@
 <body>
   <div class="topbar">
     <div class="brand"><span class="mark">🎬</span><span>Title<b>Vault</b></span></div>
-    <div class="spacer"></div>
+    <div class="ptitle" id="pageTitle">Dashboard</div>
+    <div class="catdd">
+      <button class="catcell" id="catCell" aria-haspopup="listbox" aria-expanded="false"><span id="catCellVal">All</span><span class="dd-caret">▾</span></button>
+      <div class="catpanel" id="catPanel" hidden></div>
+    </div>
     <button class="iconbtn" id="btnSearch" aria-label="Search">🔍</button>
     <button class="iconbtn" id="btnSettings" aria-label="Settings">⚙️</button>
   </div>
@@ -282,7 +324,6 @@
   <main class="wrap">
     <!-- DASHBOARD -->
     <section class="view" id="view-dashboard">
-      <h1 class="page">Dashboard</h1>
       <div class="dtable" id="dashTable"></div>
       <div class="drow rejected" id="dashRejected" role="button" tabindex="0">
         <span class="nm">🚫 Rejected</span>
@@ -298,7 +339,6 @@
 
     <!-- LIST -->
     <section class="view" id="view-list">
-      <h1 class="page" id="listTitle">List</h1>
       <div class="ltable" id="listTable"></div>
     </section>
 
@@ -575,6 +615,7 @@
   /* ---------- navigation ---------- */
   var views = ["dashboard","list","all","detail","form","search","rejected","settings","pdf"];
   var cur = { view:"dashboard", cat:null, id:null };
+  var hdrCat = null; // category the header cell reflects (null = "All")
   var fab = document.getElementById("fabAdd");
 
   function show(v){
@@ -593,6 +634,7 @@
     if(state.view==="pdf") renderPdf();
     if(state.view==="search"){ renderSearch(); }
     show(state.view);
+    updateHeader(state);
     var h = {view:state.view, cat:state.cat||null, id:state.id||null};
     if(replace) history.replaceState(h,"");
     else history.pushState(h,"");
@@ -610,18 +652,40 @@
     if(cur.view==="pdf") renderPdf();
     if(cur.view==="search") renderSearch();
     show(cur.view);
+    updateHeader(cur);
   });
 
   /* ---------- dashboard ---------- */
   function count(cat){ return titles.filter(function(t){ return t.category===cat && !t.rejected; }).length; }
+  /* Parse a title's Drive text into whole GB: TB x1024, GB x1, MB /1024
+     (rounded); empty or unparseable counts as 0. */
+  function driveGB(t){
+    var d = String(t.drive||"").trim();
+    if(!d) return 0;
+    var m = d.match(/([\d.,]+)\s*(TB|GB|MB)?/i);
+    if(!m) return 0;
+    var v = parseFloat(m[1].replace(/,/g,""));
+    if(isNaN(v)) return 0;
+    var u = (m[2]||"GB").toUpperCase();
+    if(u==="TB") return Math.round(v*1024);
+    if(u==="MB") return Math.round(v/1024);
+    return Math.round(v);
+  }
+  function catGB(cat){
+    var n = 0;
+    titles.forEach(function(t){ if(t.category===cat && !t.rejected) n += driveGB(t); });
+    return n;
+  }
+  function fmtGB(n){ return n===0 ? "0" : n.toLocaleString("en-US") + " GB"; }
   function renderDashboard(){
-    var html = '<div class="drow dhead"><span class="nm">Detail</span><span class="qty">Qty</span></div>';
-    var total = 0;
+    var html = '<div class="drow dhead"><span class="nm">Detail</span><span class="qty">Quantity</span><span class="gbs">GBs</span></div>';
+    var total = 0, totalGB = 0;
     CATS.forEach(function(c){
       var n = count(c); total += n;
-      html += '<div class="drow" data-cat="'+esc(c)+'" role="button" tabindex="0"><span class="nm">'+esc(c)+'</span><span class="qty">'+n+'</span><span class="chev">›</span></div>';
+      var gb = catGB(c); totalGB += gb;
+      html += '<div class="drow" data-cat="'+esc(c)+'" role="button" tabindex="0"><span class="nm">'+esc(c)+'</span><span class="qty">'+n+'</span><span class="gbs">'+fmtGB(gb)+'</span><span class="chev">›</span></div>';
     });
-    html += '<div class="drow total"><span class="nm">Total</span><span class="qty">'+total+'</span></div>';
+    html += '<div class="drow total"><span class="nm">Total</span><span class="qty">'+total+'</span><span class="gbs">'+fmtGB(totalGB)+'</span></div>';
     var dt = document.getElementById("dashTable");
     dt.innerHTML = html;
     dt.querySelectorAll(".drow[data-cat]").forEach(function(r){
@@ -637,7 +701,6 @@
 
   /* ---------- list ---------- */
   function renderList(cat){
-    document.getElementById("listTitle").textContent = cat;
     var items = titles.filter(function(t){ return t.category===cat && !t.rejected; });
     items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
     var lt = document.getElementById("listTable");
@@ -1342,9 +1405,75 @@
   document.getElementById("btnSettings").addEventListener("click", function(){ go({view:"settings"}); });
   fab.addEventListener("click", function(){ go({view:"form", cat:cur.cat || CATS[0]}); });
 
+  /* ---------- header: page title + category initials cell ---------- */
+  function catInitials(c){
+    return String(c).split(/\s+/).map(function(w){ return w.charAt(0); }).join("").toUpperCase();
+  }
+  function markCatPanelSelection(){
+    document.querySelectorAll("#catPanel .catopt").forEach(function(b){
+      var c = b.getAttribute("data-cat");
+      b.classList.toggle("selected", hdrCat ? c===hdrCat : c==="");
+    });
+  }
+  function updateHeader(state){
+    if(state.view==="list" && state.cat) hdrCat = state.cat;
+    else if(state.view==="dashboard" || state.view==="all") hdrCat = null;
+    var title = "Dashboard";
+    if(state.view==="list") title = state.cat || "List";
+    else if(state.view==="all") title = "All Titles";
+    else if(state.view==="rejected") title = "Rejected";
+    else if(state.view==="search") title = "Search";
+    else if(state.view==="settings") title = "Settings";
+    else if(state.view==="pdf") title = "PDF Report";
+    else if(state.view==="form") title = state.id ? "Edit Title" : "Add Title";
+    else if(state.view==="detail"){
+      var t = state.id ? byId(state.id) : null;
+      title = t ? t.name : "Detail";
+    }
+    document.getElementById("pageTitle").textContent = title;
+    document.getElementById("catCellVal").textContent = hdrCat ? catInitials(hdrCat) : "All";
+    markCatPanelSelection();
+  }
+  function closeCatPanel(){
+    document.getElementById("catPanel").hidden = true;
+    document.getElementById("catCell").setAttribute("aria-expanded","false");
+  }
+  function buildCatPanel(){
+    var html = '<button type="button" class="catopt" data-cat=""><span class="catbadge">All</span><span class="ot2">All Categories</span></button>';
+    CATS.forEach(function(c){
+      html += '<button type="button" class="catopt" data-cat="'+esc(c)+'"><span class="catbadge">'+esc(catInitials(c))+'</span><span class="ot2">'+esc(c)+'</span></button>';
+    });
+    var p = document.getElementById("catPanel");
+    p.innerHTML = html;
+    p.querySelectorAll(".catopt").forEach(function(b){
+      b.addEventListener("click", function(){
+        closeCatPanel();
+        var c = b.getAttribute("data-cat");
+        if(c) go({view:"list", cat:c});
+        else go({view:"dashboard"});
+      });
+    });
+  }
+  document.getElementById("catCell").addEventListener("click", function(e){
+    e.stopPropagation();
+    var p = document.getElementById("catPanel");
+    var willOpen = p.hidden;
+    closeAllPanels();
+    closeCatPanel();
+    if(willOpen){
+      p.hidden = false;
+      this.setAttribute("aria-expanded","true");
+      markCatPanelSelection();
+    }
+  });
+  document.getElementById("catPanel").addEventListener("click", function(e){ e.stopPropagation(); });
+  document.addEventListener("click", function(){ closeCatPanel(); });
+
   /* ---------- start ---------- */
+  buildCatPanel();
   renderDashboard();
   show("dashboard");
+  updateHeader({view:"dashboard"});
   history.replaceState({view:"dashboard"},"");
 })();
 </script>
