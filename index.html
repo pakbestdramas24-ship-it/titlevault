@@ -85,18 +85,19 @@
 
   /* detail */
   .detail-top{display:flex;gap:12px;align-items:flex-start;}
+  .poster-col{flex:none;width:208px;min-width:0;}
   .poster{
-    width:128px;height:170px;flex:none;border-radius:10px;border:1px solid var(--line);
+    width:208px;height:312px;flex:none;border-radius:10px;border:1px solid var(--line);
     background:var(--card2);display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:6px;color:var(--muted);font-weight:700;font-size:14px;cursor:pointer;overflow:hidden;text-align:center;
   }
   .poster .pe{font-size:38px;}
-  .poster img{width:100%;height:100%;object-fit:cover;}
-  .dname{font-size:17px;font-weight:800;margin:8px 2px 0;}
-  .fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;padding-top:2px;}
-  .frow{display:flex;gap:8px;font-size:14px;}
-  .frow .fl{width:64px;flex:none;color:var(--muted);font-weight:600;}
-  .frow .fv{flex:1;font-weight:600;word-break:break-word;}
+  .poster img{width:100%;height:100%;object-fit:contain;}
+  .dname{font-size:16px;font-weight:800;margin:8px 2px 0;word-break:break-word;overflow-wrap:break-word;line-height:1.3;}
+  .fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding-top:2px;}
+  .frow{display:flex;gap:6px;font-size:14px;line-height:1.3;min-width:0;}
+  .frow .fl{width:58px;flex:none;color:var(--muted);font-weight:600;}
+  .frow .fv{flex:1;min-width:0;font-weight:600;word-break:break-word;overflow-wrap:anywhere;}
   .frow .fv.gold{color:var(--gold);}
   .story{margin-top:14px;}
   .story .sl{font-weight:700;margin:0 2px 6px;}
@@ -221,7 +222,8 @@
   input[type="file"].hidden{display:none;}
   @media (max-width:380px){
     .lrow{grid-template-columns:1fr 70px 46px 46px;}
-    .poster{width:110px;height:148px;}
+    .poster-col{width:164px;}
+    #view-detail .poster{width:164px;height:246px;}
   }
 </style>
 </head>
@@ -260,7 +262,7 @@
     <!-- DETAIL -->
     <section class="view" id="view-detail">
       <div class="detail-top">
-        <div>
+        <div class="poster-col">
           <div class="poster" id="dPoster" role="button" aria-label="Change poster"></div>
           <div class="dname" id="dName"></div>
         </div>
