@@ -397,6 +397,8 @@
   .ptable tr.alt td{background:#f8f9fc;}
   .ptable tr.pg-row td{background:#eef0f6;font-weight:800;}
   .ptable td.pr{color:#a9760a;font-weight:700;}
+  .ptable td .pch{display:flex;flex-direction:column;align-items:flex-start;gap:3px;}
+  .ptable td .pch .pn{min-width:0;}
   .paper .ptot{margin-top:9px;font-weight:800;font-size:13px;text-align:right;}
   .paper .pempty{padding:16px 6px 8px;text-align:center;color:#7a8199;font-size:13px;}
 
@@ -1857,6 +1859,65 @@
   function pdfTotal(groups){
     var n = 0; groups.forEach(function(g){ n += g.items.length; }); return n;
   }
+  /* Channel logos for the downloaded PDF. PNG logos embed as-is; SVG
+     logos (Netflix, Prime Video, …) are rasterised to PNG on a canvas
+     because jsPDF cannot embed SVG. Badge-only channels stay null and
+     get a drawn letter badge, matching the preview. */
+  var pdfLogoCache = {};
+  function logoRatio(url){
+    var m = /^data:image\/(png|svg\+xml);base64,([\s\S]+)$/.exec(url || "");
+    if(!m) return 0;
+    try{
+      if(m[1] === "png"){
+        var bin = atob(m[2].slice(0, 64));
+        if(bin.length < 24) return 0;
+        var w = ((bin.charCodeAt(16) << 24) | (bin.charCodeAt(17) << 16) | (bin.charCodeAt(18) << 8) | bin.charCodeAt(19)) >>> 0;
+        var h = ((bin.charCodeAt(20) << 24) | (bin.charCodeAt(21) << 16) | (bin.charCodeAt(22) << 8) | bin.charCodeAt(23)) >>> 0;
+        return (w > 0 && h > 0) ? w / h : 0;
+      }
+      var svg = atob(m[2]);
+      var vb = /viewBox\s*=\s*"([^"]+)"/.exec(svg);
+      if(vb){
+        var p = vb[1].trim().split(/[\s,]+/);
+        if(p.length === 4){ var sw = parseFloat(p[2]), sh = parseFloat(p[3]); if(sw > 0 && sh > 0) return sw / sh; }
+      }
+      var wm = /width\s*=\s*"([\d.]+)"/.exec(svg), hm = /height\s*=\s*"([\d.]+)"/.exec(svg);
+      if(wm && hm) return parseFloat(wm[1]) / parseFloat(hm[1]);
+    }catch(e){}
+    return 0;
+  }
+  function prepPdfLogos(groups){
+    var names = {};
+    groups.forEach(function(g){ g.items.forEach(function(t){ if(t.channel) names[t.channel] = 1; }); });
+    Object.keys(names).forEach(function(name){
+      if(pdfLogoCache[name] !== undefined) return;
+      var url = chLogoURL(name);
+      if(!url){ pdfLogoCache[name] = null; return; }
+      var ratio = logoRatio(url);
+      if(!ratio){ pdfLogoCache[name] = null; return; }
+      if(url.indexOf("data:image/png") === 0){
+        pdfLogoCache[name] = { png: url, ratio: ratio };
+        return;
+      }
+      pdfLogoCache[name] = "loading";
+      var img = new Image();
+      img.onload = function(){
+        try{
+          var H = 96, W = Math.max(1, Math.round(H * ratio));
+          var c = document.createElement("canvas");
+          c.width = W; c.height = H;
+          c.getContext("2d").drawImage(img, 0, 0, W, H);
+          pdfLogoCache[name] = { png: c.toDataURL("image/png"), ratio: ratio };
+        }catch(e){ pdfLogoCache[name] = null; }
+      };
+      img.onerror = function(){ pdfLogoCache[name] = null; };
+      img.src = url;
+    });
+  }
+  function hexRgb(hex){
+    var n = parseInt((hex || "#000000").slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
   function renderPdf(){
     var now = new Date();
     pdfStamp = "Generated on: " + now.getDate() + " " + MONTHS[now.getMonth()] + " " + now.getFullYear();
@@ -1867,6 +1928,7 @@
     var sel = pdfSel.value;
     var groups = pdfGroups();
     var total = pdfTotal(groups);
+    prepPdfLogos(groups);
     var html = '<div class="pt">Title<b>Vault</b></div>'
       + '<div class="ps">'+esc(sel || "All Categories")+'</div>'
       + '<div class="pg">'+esc(pdfStamp)+'</div>'
@@ -1879,7 +1941,7 @@
       groups.forEach(function(g){
         if(!sel) html += '<tr class="pg-row"><td colspan="5">'+esc(g.cat)+' ('+g.items.length+')</td></tr>';
         g.items.forEach(function(t, i){
-          html += '<tr'+(i%2?' class="alt"':'')+'><td>'+esc(t.name)+'</td><td>'+esc(t.genre||"—")+'</td><td class="pr nowrap">'+esc(t.rating||"—")+'</td><td>'+esc(fmtGB(titleMB(t)))+'</td><td>'+esc(t.channel||"—")+'</td></tr>';
+          html += '<tr'+(i%2?' class="alt"':'')+'><td>'+esc(t.name)+'</td><td>'+esc(t.genre||"—")+'</td><td class="pr nowrap">'+esc(t.rating||"—")+'</td><td>'+esc(fmtGB(titleMB(t)))+'</td><td>'+(t.channel ? '<span class="pch">'+chSlotHTML(t.channel)+'<span class="pn">'+esc(t.channel)+'</span></span>' : '—')+'</td></tr>';
         });
       });
       html += '</tbody></table>';
@@ -1898,6 +1960,18 @@
     var sel = pdfSel.value;
     var groups = pdfGroups();
     var total = pdfTotal(groups);
+    prepPdfLogos(groups);
+    /* SVG channel logos rasterise asynchronously — wait briefly so the
+       downloaded PDF shows the same logos as the preview. */
+    var tries = 0;
+    (function waitLogos(){
+      var pending = false;
+      groups.forEach(function(g){ g.items.forEach(function(t){ if(t.channel && pdfLogoCache[t.channel] === "loading") pending = true; }); });
+      if(pending && tries++ < 40){ setTimeout(waitLogos, 50); return; }
+      buildPdf(sel, groups, total);
+    })();
+  });
+  function buildPdf(sel, groups, total){
     var doc = new window.jspdf.jsPDF({ unit:"mm", format:"a4" });
     var M = 14, PW = 210, PH = 297, W = PW - M*2, BOT = PH - M;
     var COLS = [62, 38, 22, 22, 38]; /* Name | Genre | Rating | GBs | Channel = 182mm */
@@ -1949,12 +2023,25 @@
           y += 7;
         }
         g.items.forEach(function(t, ri){
-          var cells = [t.name || "—", t.genre || "—", t.rating || "—", fmtGB(titleMB(t)), t.channel || "—"];
+          var chName = t.channel || "";
+          var chEntry = chName ? pdfLogoCache[chName] : null;
+          var hasLogo = !!(chEntry && chEntry.png);
+          var ICONW = 11, BADGES = 5.4, GAP = 1.8;
+          var iconSpace = chName ? (hasLogo ? ICONW : BADGES) + GAP : 0;
+          var cells = [t.name || "—", t.genre || "—", t.rating || "—", fmtGB(titleMB(t)), chName || "—"];
           doc.setFont("helvetica", "normal"); doc.setFontSize(10);
-          var lines = cells.map(function(c, ci){ return doc.splitTextToSize(c, COLS[ci] - 4); });
+          var lines = cells.map(function(c, ci){ return doc.splitTextToSize(c, COLS[ci] - 4 - (ci === 4 ? iconSpace : 0)); });
           var n = 1;
           lines.forEach(function(l){ if(l.length > n) n = l.length; });
+          var lw = 0, lh = 0;
+          if(hasLogo){
+            lh = Math.min(5.6, ICONW / chEntry.ratio);
+            lw = lh * chEntry.ratio;
+            if(lw > ICONW){ lw = ICONW; lh = lw / chEntry.ratio; }
+          }
           var h = 4.6 + (n - 1) * LINE + 2.4;
+          var iconH = hasLogo ? lh : (chName ? BADGES : 0);
+          if(iconH + 2.6 > h) h = iconH + 2.6;
           if(y + h > BOT) newPage();
           if(ri % 2){ doc.setFillColor(248, 249, 252); doc.rect(M, y, W, h, "F"); }
           doc.setDrawColor(216, 220, 232);
@@ -1963,7 +2050,22 @@
             doc.rect(x, y, COLS[i], h);
             doc.setTextColor.apply(doc, i === 2 ? [169, 118, 10] : [23, 27, 42]);
             if(i === 2) doc.setFont("helvetica", "bold"); else doc.setFont("helvetica", "normal");
-            for(j = 0; j < lines[i].length; j++) doc.text(lines[i][j], x + 2, y + 4.6 + j * LINE);
+            if(i === 4 && chName){
+              if(hasLogo){
+                try{ doc.addImage(chEntry.png, "PNG", x + 2, y + (h - lh) / 2, lw, lh); }catch(e){}
+              }else{
+                var rgb = hexRgb(chColor(chName));
+                doc.setFillColor(rgb[0], rgb[1], rgb[2]);
+                doc.roundedRect(x + 2, y + (h - BADGES) / 2, BADGES, BADGES, 1.1, 1.1, "F");
+                doc.setFont("helvetica", "bold"); doc.setFontSize(8);
+                if(chName === "Viu") doc.setTextColor(34, 17, 0); else doc.setTextColor(255, 255, 255);
+                doc.text(chName.charAt(0).toUpperCase(), x + 2 + BADGES / 2, y + h / 2 + 1.4, { align: "center" });
+                doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(23, 27, 42);
+              }
+              for(j = 0; j < lines[4].length; j++) doc.text(lines[4][j], x + 2 + iconSpace, y + 4.6 + j * LINE);
+            }else{
+              for(j = 0; j < lines[i].length; j++) doc.text(lines[i][j], x + 2, y + 4.6 + j * LINE);
+            }
             x += COLS[i];
           }
           y += h;
@@ -1984,7 +2086,7 @@
     }
     doc.save("TitleVault-" + (sel ? sel.replace(/\s+/g, "-") : "All-Categories") + "-" + pdfStampFile + ".pdf");
     toast("PDF downloaded ✓");
-  });
+  }
 
   /* ---------- confirm modal ---------- */
   var confirmCb = null;
