@@ -164,12 +164,23 @@
   .fab:active{transform:scale(.95);}
 
   /* form */
-  .form{display:flex;flex-direction:column;gap:9px;}
-  #view-form h1.page{margin:2px 2px 4px;}
-  #view-form .btnrow .btn{min-height:44px;padding:8px 10px;}
-  #view-form .fposter .btn{min-height:40px;padding:7px 12px;font-size:14px;flex:none;}
+  .form{display:flex;flex-direction:column;gap:6px;}
+  #view-form h1.page{margin:2px 2px 2px;}
+  #view-form .btnrow .btn{min-height:40px;padding:6px 10px;font-size:14px;}
+  #view-form .fposter .btn{min-height:36px;padding:5px 10px;font-size:13px;flex:none;}
+  /* compact entry form: tight labels, ~40px fields, short story box */
+  #view-form .fld label{margin:0 2px 2px;}
+  #view-form .fld input,#view-form .fld select,#view-form .dd-field{min-height:40px;padding:6px 10px;}
+  #view-form .fld textarea{min-height:56px;padding:6px 10px;}
+  #view-form .qrow .dd-field{min-height:38px;padding:5px 8px;}
+  #view-form .fposter{gap:8px;}
+  #view-form .hint{margin-top:2px;font-size:11px;}
+  /* poster size cell (MBs) in the form's poster row */
+  .mbs-cell{margin-left:auto;flex:none;border:1px solid var(--line);border-radius:8px;background:var(--input);padding:4px 8px;text-align:center;min-width:62px;}
+  .mbs-cell .mbs-l{display:block;font-size:10px;font-weight:800;color:var(--muted);letter-spacing:.4px;line-height:1.2;}
+  .mbs-cell .mbs-v{display:block;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.25;}
   /* two fields side by side in one row */
-  .form-row{display:flex;gap:8px;align-items:flex-start;}
+  .form-row{display:flex;gap:6px;align-items:flex-start;}
   .form-row .fld{flex:1;min-width:0;}
   .form-row .fld.wide{flex:1.55;}
   .form-row .fld select{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -237,8 +248,8 @@
   .qrow .dd:last-child .dd-panel{left:auto;right:0;}
 
   .fposter{display:flex;gap:10px;align-items:center;}
-  .fposter .poster{width:60px;height:80px;font-size:10px;}
-  .fposter .poster .pe{font-size:20px;}
+  .fposter .poster{width:48px;height:64px;font-size:9px;}
+  .fposter .poster .pe{font-size:17px;}
   .hint{font-size:12px;color:var(--faint);}
 
   /* search */
@@ -474,6 +485,7 @@
               <button type="button" class="btn" id="btnPickPoster">📷 Choose Photo</button>
               <p class="hint" style="margin:4px 0 0;">Tap to pick a poster.</p>
             </div>
+            <div class="mbs-cell"><span class="mbs-l">MBs</span><span class="mbs-v" id="fPosterMB">—</span></div>
           </div>
         </div>
         <div class="fld">
@@ -1057,7 +1069,23 @@
   document.addEventListener("click", function(){ closeAllPanels(); });
 
   /* ---------- form ---------- */
-  var formId = null, formPoster = "";
+  var formId = null, formPoster = "", formPosterBytes = null;
+  /* Poster size cell: bytes of the picked file, or estimated from the stored
+     base64 image when editing a title that already has a poster. */
+  function fmtMB(bytes){
+    if(bytes == null || isNaN(bytes)) return "—";
+    return (bytes / 1048576).toFixed(1) + " MB";
+  }
+  function dataUrlBytes(s){
+    var i = String(s || "").indexOf(",");
+    if(i < 0) return null;
+    var b64 = String(s).slice(i + 1);
+    var pad = (b64.match(/=+$/) || [""])[0].length;
+    return Math.max(0, Math.floor(b64.length * 3 / 4) - pad);
+  }
+  function updatePosterMB(){
+    document.getElementById("fPosterMB").textContent = fmtMB(formPosterBytes);
+  }
   var catSel = document.getElementById("fCat");
   catSel.innerHTML = CATS.map(function(c){ return '<option value="'+esc(c)+'">'+esc(c)+'</option>'; }).join("");
 
@@ -1076,6 +1104,8 @@
     document.getElementById("fDrive").value = t ? (t.drive||"") : "";
     document.getElementById("fStory").value = t ? (t.story||"") : "";
     formPoster = t ? (t.poster||"") : "";
+    formPosterBytes = formPoster ? dataUrlBytes(formPoster) : null;
+    updatePosterMB();
     document.getElementById("fPoster").innerHTML = posterHTML(t);
     document.getElementById("btnFormDelete").style.display = t ? "" : "none";
   }
@@ -1165,6 +1195,8 @@
       var data = cv.toDataURL("image/jpeg", 0.82);
       if(posterTarget==="form"){
         formPoster = data;
+        formPosterBytes = file.size;
+        updatePosterMB();
         document.getElementById("fPoster").innerHTML = '<img src="'+data+'" alt="Poster preview" />';
       }else{
         var t = byId(detailId); if(t){ t.poster = data; save(titles); renderDetail(detailId); toast("Poster updated ✓"); }
