@@ -58,32 +58,18 @@
   .pt-sub{font-size:11px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .pt-sub:empty{display:none;}
 
-  /* category initials dropdown cell in the header */
-  .catdd{position:relative;flex:none;}
-  .catcell{
-    display:flex;align-items:center;gap:4px;min-height:34px;padding:5px 7px;
-    border:1px solid var(--line);border-radius:9px;background:var(--card);
-    font-weight:800;font-size:13px;
+  /* Dashboard / Category nav headings (Dashboard + Category pages) */
+  .navblock{display:flex;flex-direction:column;align-items:flex-start;margin:0 4px 8px;}
+  .navlink{
+    background:none;border:none;padding:1px 4px;min-height:24px;
+    font-size:14px;font-weight:600;color:var(--muted);text-align:left;line-height:1.25;
   }
-  .catcell:active{transform:scale(.96);}
-  .catpanel{
-    position:absolute;top:calc(100% + 6px);right:0;width:250px;max-width:78vw;max-height:62vh;overflow-y:auto;
-    background:var(--card);border:1px solid var(--line);border-radius:10px;
-    box-shadow:var(--shadow);padding:6px;z-index:60;
-  }
-  .catpanel[hidden]{display:none;}
-  .catopt{
-    display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:none;
-    border-radius:8px;padding:8px 10px;min-height:40px;text-align:left;font-weight:600;font-size:14px;
-  }
-  .catopt:active{background:var(--card2);}
-  .catopt.selected{background:var(--card2);}
-  .catopt .ot2{flex:1;word-break:break-word;}
-  .catbadge{
-    flex:none;min-width:36px;text-align:center;background:var(--card2);
-    border:1px solid var(--line);border-radius:6px;padding:2px 5px;
-    font-size:11px;font-weight:800;color:var(--gold);
-  }
+  .navlink.active{color:var(--text);font-weight:800;}
+  .navlink:active{opacity:.65;}
+  /* category filter on the Category page */
+  .catfilter{margin:0 2px 8px;}
+  .catfilter label{font-size:12px;margin:0 2px 2px;}
+  .catfilter select{min-height:40px;padding:6px 10px;}
 
   h1.page{font-size:21px;margin:8px 2px 10px;font-weight:800;}
   h2.sec{font-size:15px;margin:16px 2px 8px;font-weight:700;}
@@ -353,11 +339,7 @@
 <body>
   <div class="topbar">
     <div class="brand"><span class="mark">🎬</span><span>Title<b>Vault</b></span></div>
-    <div class="ptitle"><div class="pt-name" id="pageTitle">All</div><div class="pt-sub" id="pageSub"></div></div>
-    <div class="catdd">
-      <button class="catcell" id="catCell" aria-haspopup="listbox" aria-expanded="false"><span id="catCellVal">All</span><span class="dd-caret">▾</span></button>
-      <div class="catpanel" id="catPanel" hidden></div>
-    </div>
+    <div class="ptitle"><div class="pt-name" id="pageTitle"></div><div class="pt-sub" id="pageSub"></div></div>
     <button class="iconbtn" id="btnSearch" aria-label="Search">🔍</button>
     <button class="iconbtn" id="btnSettings" aria-label="Settings">⚙️</button>
   </div>
@@ -366,6 +348,10 @@
     <!-- DASHBOARD -->
     <section class="view" id="view-dashboard">
       <div class="dash-head">Dashboard</div>
+      <div class="navblock">
+        <button type="button" class="navlink" data-nav="dashboard">Dashboard</button>
+        <button type="button" class="navlink" data-nav="category">Category</button>
+      </div>
       <div class="dtable" id="dashTable"></div>
       <div class="drow rejected" id="dashRejected" role="button" tabindex="0">
         <span class="nm">🚫 Rejected</span>
@@ -379,8 +365,16 @@
       </div>
     </section>
 
-    <!-- LIST -->
+    <!-- CATEGORY PAGE (list of titles, filtered by the category dropdown) -->
     <section class="view" id="view-list">
+      <div class="navblock">
+        <button type="button" class="navlink" data-nav="dashboard">Dashboard</button>
+        <button type="button" class="navlink" data-nav="category">Category</button>
+      </div>
+      <div class="fld catfilter">
+        <label for="catFilter">Category</label>
+        <select id="catFilter"></select>
+      </div>
       <div class="ltable" id="listTable"></div>
     </section>
 
@@ -750,7 +744,6 @@
   /* ---------- navigation ---------- */
   var views = ["dashboard","list","all","detail","form","search","rejected","settings","pdf"];
   var cur = { view:"dashboard", cat:null, id:null };
-  var hdrCat = null; // category the header cell reflects (null = "All")
   var fab = document.getElementById("fabAdd");
 
   function show(v){
@@ -770,6 +763,7 @@
     if(state.view==="search"){ renderSearch(); }
     show(state.view);
     updateHeader(state);
+    syncNav();
     var h = {view:state.view, cat:state.cat||null, id:state.id||null};
     if(replace) history.replaceState(h,"");
     else history.pushState(h,"");
@@ -788,6 +782,7 @@
     if(cur.view==="search") renderSearch();
     show(cur.view);
     updateHeader(cur);
+    syncNav();
   });
 
   /* ---------- dashboard ---------- */
@@ -829,9 +824,27 @@
   document.getElementById("dashRejected").addEventListener("click", function(){ go({view:"rejected"}); });
   document.getElementById("dashList").addEventListener("click", function(){ go({view:"all"}); });
 
-  /* ---------- list ---------- */
+  /* ---------- category page ----------
+     cat === null means "All Categories": every Downloaded title, A–Z.
+     The category filter dropdown on this page is the single source of the
+     selection — the Dashboard rows and the Category nav heading both land
+     here with the filter already set. */
+  var catFilter = document.getElementById("catFilter");
+  catFilter.innerHTML = '<option value="">All Categories</option>' + CATS.map(function(c){
+    return '<option value="'+esc(c)+'">'+esc(c)+'</option>';
+  }).join("");
+  catFilter.addEventListener("change", function(){
+    var c = this.value || null;
+    cur = { view:"list", cat:c };
+    renderList(c);
+    updateHeader(cur);
+    history.replaceState({view:"list", cat:c, id:null}, "");
+  });
   function renderList(cat){
-    var items = titles.filter(function(t){ return t.category===cat && !t.rejected && !isTodo(t); });
+    catFilter.value = cat || "";
+    var items = titles.filter(function(t){
+      return !t.rejected && !isTodo(t) && (!cat || t.category===cat);
+    });
     items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
     var lt = document.getElementById("listTable");
     if(!items.length){
@@ -840,7 +853,8 @@
     }
     var html = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Location</span></div>';
     items.forEach(function(t){
-      html += '<div class="lrow" data-id="'+t.id+'" role="button" tabindex="0"><span class="tname">'+esc(t.name)+'</span><span class="cell">'+esc(t.genre||"—")+'</span><span class="cell r">'+esc(t.rating||"—")+'</span><span class="cell">'+esc(t.drive||"—")+'</span></div>';
+      var sub = cat ? "" : '<span class="tsub">'+esc(t.category)+'</span>';
+      html += '<div class="lrow" data-id="'+t.id+'" role="button" tabindex="0"><span class="tname">'+esc(t.name)+sub+'</span><span class="cell">'+esc(t.genre||"—")+'</span><span class="cell r">'+esc(t.rating||"—")+'</span><span class="cell">'+esc(t.drive||"—")+'</span></div>';
     });
     lt.innerHTML = html;
     lt.querySelectorAll(".lrow[data-id]").forEach(function(r){
@@ -849,6 +863,24 @@
       r.addEventListener("keydown", function(e){ if(e.key==="Enter") open(); });
     });
   }
+
+  /* ---------- Dashboard / Category nav headings ---------- */
+  function syncNav(){
+    var active = cur.view==="dashboard" ? "dashboard" : (cur.view==="list" ? "category" : "");
+    document.querySelectorAll(".navlink").forEach(function(b){
+      b.classList.toggle("active", b.getAttribute("data-nav")===active);
+    });
+  }
+  document.querySelectorAll(".navlink").forEach(function(b){
+    b.addEventListener("click", function(){
+      if(b.getAttribute("data-nav")==="dashboard"){
+        if(cur.view!=="dashboard") go({view:"dashboard"});
+      }else{
+        /* Category nav always opens the Category page on "All Categories" */
+        if(!(cur.view==="list" && !cur.cat)) go({view:"list", cat:null});
+      }
+    });
+  });
 
   /* ---------- to-download list (the Dashboard "List" row) ---------- */
   function renderAllList(){
@@ -1620,30 +1652,25 @@
   document.getElementById("btnSettings").addEventListener("click", function(){ go({view:"settings"}); });
   fab.addEventListener("click", function(){ go({view:"form", cat:cur.cat || CATS[0]}); });
 
-  /* ---------- header: page title + category initials cell ---------- */
-  function catInitials(c){
-    return String(c).split(/\s+/).map(function(w){ return w.charAt(0); }).join("").toUpperCase();
-  }
-  function markCatPanelSelection(){
-    document.querySelectorAll("#catPanel .catopt").forEach(function(b){
-      var c = b.getAttribute("data-cat");
-      b.classList.toggle("selected", hdrCat ? c===hdrCat : c==="");
-    });
-  }
+  /* ---------- header centre ----------
+     Dashboard: empty (logo + TitleVault left, Search/Settings right).
+     Category page: the selected category (or "All Categories") with its
+     "N titles • X GB" summary. Other pages keep their own titles. */
   function updateHeader(state){
-    if(state.view==="list" && state.cat) hdrCat = state.cat;
-    else if(state.view==="dashboard" || state.view==="all") hdrCat = null;
-    var title = "All", sub = "";
+    var title = "", sub = "";
     if(state.view==="dashboard"){
-      var dn = 0, dmb = 0;
-      titles.forEach(function(t){ if(!t.rejected && !isTodo(t)){ dn++; dmb += titleMB(t); } });
-      sub = dn + (dn===1 ? " title" : " titles") + " • " + gbText(dmb);
+      title = ""; sub = "";
     }
     else if(state.view==="list"){
-      title = state.cat || "List";
       if(state.cat){
+        title = state.cat;
         var cn = count(state.cat);
         sub = cn + (cn===1 ? " title" : " titles") + " • " + gbText(catMB(state.cat));
+      }else{
+        title = "All Categories";
+        var an = 0, amb = 0;
+        titles.forEach(function(t){ if(!t.rejected && !isTodo(t)){ an++; amb += titleMB(t); } });
+        sub = an + (an===1 ? " title" : " titles") + " • " + gbText(amb);
       }
     }
     else if(state.view==="all"){
@@ -1666,43 +1693,7 @@
     }
     document.getElementById("pageTitle").textContent = title;
     document.getElementById("pageSub").textContent = sub;
-    document.getElementById("catCellVal").textContent = hdrCat ? catInitials(hdrCat) : "All";
-    markCatPanelSelection();
   }
-  function closeCatPanel(){
-    document.getElementById("catPanel").hidden = true;
-    document.getElementById("catCell").setAttribute("aria-expanded","false");
-  }
-  function buildCatPanel(){
-    var html = '<button type="button" class="catopt" data-cat=""><span class="catbadge">All</span><span class="ot2">All Categories</span></button>';
-    CATS.forEach(function(c){
-      html += '<button type="button" class="catopt" data-cat="'+esc(c)+'"><span class="catbadge">'+esc(catInitials(c))+'</span><span class="ot2">'+esc(c)+'</span></button>';
-    });
-    var p = document.getElementById("catPanel");
-    p.innerHTML = html;
-    p.querySelectorAll(".catopt").forEach(function(b){
-      b.addEventListener("click", function(){
-        closeCatPanel();
-        var c = b.getAttribute("data-cat");
-        if(c) go({view:"list", cat:c});
-        else go({view:"dashboard"});
-      });
-    });
-  }
-  document.getElementById("catCell").addEventListener("click", function(e){
-    e.stopPropagation();
-    var p = document.getElementById("catPanel");
-    var willOpen = p.hidden;
-    closeAllPanels();
-    closeCatPanel();
-    if(willOpen){
-      p.hidden = false;
-      this.setAttribute("aria-expanded","true");
-      markCatPanelSelection();
-    }
-  });
-  document.getElementById("catPanel").addEventListener("click", function(e){ e.stopPropagation(); });
-  document.addEventListener("click", function(){ closeCatPanel(); });
 
   /* ---------- security: PIN lock + fingerprint ----------
      Lock settings live under their OWN localStorage key — never inside the
@@ -1936,10 +1927,10 @@
   });
 
   /* ---------- start ---------- */
-  buildCatPanel();
   renderDashboard();
   show("dashboard");
   updateHeader({view:"dashboard"});
+  syncNav();
   history.replaceState({view:"dashboard"},"");
   syncSecurityUI();
   showLock();
