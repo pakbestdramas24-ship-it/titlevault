@@ -621,15 +621,15 @@
       </div>
       <div id="lockExtra" style="display:none;">
         <button class="setbtn" id="btnChangePin">🔑 Change PIN</button>
-        <div class="setrow">
-          <span class="sl2">👆 Unlock with Fingerprint</span>
-          <label class="switch">
-            <input type="checkbox" id="fpToggle" />
-            <span class="tr"></span>
-          </label>
-        </div>
-        <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       </div>
+      <div class="setrow">
+        <span class="sl2">👆 Unlock with Fingerprint</span>
+        <label class="switch">
+          <input type="checkbox" id="fpToggle" />
+          <span class="tr"></span>
+        </label>
+      </div>
+      <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
         <span class="sv">2.1</span>
@@ -730,6 +730,14 @@
           <label for="pmAnswer">Answer</label>
           <input id="pmAnswer" type="text" placeholder="Your answer" />
         </div>
+        <div class="setrow" id="pmFpWrap" style="margin-bottom:0;">
+          <span class="sl2">👆 Fingerprint unlock</span>
+          <label class="switch">
+            <input type="checkbox" id="pmFpToggle" />
+            <span class="tr"></span>
+          </label>
+        </div>
+        <p class="hint" id="pmFpNote" style="margin:0;display:none;"></p>
         <p class="hint" id="pmErr" style="color:var(--red);margin:0;"></p>
       </div>
       <div class="btnrow" style="margin-top:0;">
@@ -1827,13 +1835,40 @@
     document.getElementById("lockExtra").style.display = lockOn() ? "" : "none";
     var ft = document.getElementById("fpToggle");
     ft.checked = !!(lock && lock.fp);
-    ft.disabled = !fpSupported;
+    ft.disabled = !fpSupported || !lockOn();
     document.getElementById("fpNote").textContent = !fpSupported
       ? "Fingerprint not available on this device."
-      : (lock && lock.fp
-          ? "Fingerprint is on. Your PIN still works as a backup."
-          : "Unlock with your fingerprint on the lock screen. Your PIN still works as a backup.");
+      : (!lockOn()
+          ? "Set a PIN first to enable fingerprint"
+          : (lock && lock.fp
+              ? "Fingerprint is on. Your PIN still works as a backup."
+              : "Unlock with your fingerprint on the lock screen. Your PIN still works as a backup."));
     refreshFpBtn();
+    syncPinModalFp();
+  }
+  /* PIN setup modal fingerprint row: toggle when supported, note when not.
+     Only relevant in setup mode; hidden in change / turn-off modes. */
+  function syncPinModalFp(){
+    var wrap = document.getElementById("pmFpWrap");
+    var note = document.getElementById("pmFpNote");
+    if(!wrap || !note) return;
+    if(typeof pmMode === "undefined" || pmMode !== "setup"){
+      wrap.style.display = "none";
+      note.style.display = "none";
+      note.textContent = "";
+      return;
+    }
+    if(fpSupported){
+      wrap.style.display = "";
+      note.style.display = "none";
+      note.textContent = "";
+      var t = document.getElementById("pmFpToggle");
+      if(t) t.disabled = false;
+    }else{
+      wrap.style.display = "none";
+      note.style.display = "";
+      note.textContent = "Fingerprint not available on this device";
+    }
   }
   if(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create){
     try{
@@ -1856,6 +1891,9 @@
   function openPinModal(mode){
     pmMode = mode;
     ["pmCur","pmNew","pmConf","pmAnswer"].forEach(function(id){ document.getElementById(id).value = ""; });
+    var pmFpT = document.getElementById("pmFpToggle");
+    if(pmFpT){ pmFpT.checked = false; pmFpT.disabled = !fpSupported; }
+    syncPinModalFp();
     document.getElementById("pmErr").textContent = "";
     var isSetup = mode === "setup", isOff = mode === "off";
     document.getElementById("pinModalTitle").textContent = isSetup ? "Set a 4-digit PIN" : (isOff ? "Turn off App Lock" : "Change PIN");
@@ -1885,9 +1923,11 @@
       if(nw !== cf) return pmError("PINs do not match — type the same PIN twice.");
       var ans = document.getElementById("pmAnswer").value.trim();
       if(!ans) return pmError("Please answer the security question — it is the only way back in if you forget the PIN.");
+      var wantFp = !!(fpSupported && document.getElementById("pmFpToggle") && document.getElementById("pmFpToggle").checked);
       lock = { pin:hashStr(nw), q:document.getElementById("pmQuestion").value, a:hashStr(ans.toLowerCase()), fp:false, cred:"" };
       saveLock(); closePinModal();
-      toast("App lock is on 🔒");
+      if(wantFp){ enrollFingerprint(); }
+      else { toast("App lock is on 🔒"); }
     }else if(pmMode === "off"){
       if(!lock || hashStr(cur) !== lock.pin) return pmError("Wrong PIN.");
       lock = null; saveLock(); closePinModal();
@@ -1919,13 +1959,11 @@
     return b.buffer;
   }
   function randBytes(n){ var b = new Uint8Array(n); crypto.getRandomValues(b); return b; }
-  document.getElementById("fpToggle").addEventListener("change", function(){
+  /* Shared WebAuthn enrolment: used by the Settings fingerprint toggle and
+     by the PIN setup modal (PIN is saved first, then this runs). On failure
+     the PIN still works. */
+  function enrollFingerprint(){
     if(!lockOn()){ syncSecurityUI(); return; }
-    if(!this.checked){
-      lock.fp = false; lock.cred = ""; saveLock(); syncSecurityUI();
-      toast("Fingerprint unlock off.");
-      return;
-    }
     if(!fpSupported){ toast("Fingerprint not available on this device."); syncSecurityUI(); return; }
     try{
       navigator.credentials.create({ publicKey:{
@@ -1940,7 +1978,16 @@
         lock.cred = b64url(cred.rawId); lock.fp = true; saveLock(); syncSecurityUI();
         toast("Fingerprint unlock on 👆");
       }).catch(function(){ toast("Fingerprint setup failed — PIN still works."); syncSecurityUI(); });
-    }catch(e){ toast("Fingerprint not available on this device."); syncSecurityUI(); }
+    }catch(e){ toast("Fingerprint setup failed — PIN still works."); syncSecurityUI(); }
+  }
+  document.getElementById("fpToggle").addEventListener("change", function(){
+    if(!lockOn()){ syncSecurityUI(); return; }
+    if(!this.checked){
+      lock.fp = false; lock.cred = ""; saveLock(); syncSecurityUI();
+      toast("Fingerprint unlock off.");
+      return;
+    }
+    enrollFingerprint();
   });
 
   /* lock screen */
