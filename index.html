@@ -2156,8 +2156,10 @@
   /* settings PIN modal: modes "setup" (new lock), "off" (verify + disable),
      "change" (verify current + set new) */
   var pmMode = null;
+  var pmPendingCred = null;
   function openPinModal(mode){
     pmMode = mode;
+    pmPendingCred = null;
     ["pmCur","pmNew","pmConf","pmAnswer"].forEach(function(id){ document.getElementById(id).value = ""; });
     var pmFpT = document.getElementById("pmFpToggle");
     if(pmFpT){ pmFpT.checked = false; pmFpT.disabled = !fpSupported; }
@@ -2177,10 +2179,53 @@
   function closePinModal(){
     document.getElementById("pinModal").classList.remove("open");
     pmMode = null;
+    pmPendingCred = null; /* discard any held credential if no PIN was set */
     syncSecurityUI(); /* reverts the toggles if the modal was cancelled */
+  }
+  /* Immediate enrolment from the PIN setup modal: turning the modal's
+     fingerprint toggle ON asks the phone for a fingerprint right away.
+     The credential id is only held in memory until "Set PIN" saves the
+     lock with it attached; cancelling the modal discards it. */
+  function enrollForPinModal(){
+    var t = document.getElementById("pmFpToggle");
+    if(!fpSupported){
+      if(t) t.checked = false;
+      pmPendingCred = null;
+      toast("Fingerprint not available on this device.");
+      return;
+    }
+    try{
+      navigator.credentials.create({ publicKey:{
+        challenge: randBytes(32),
+        rp: { name:"TitleVault" },
+        user: { id: randBytes(16), name:"titlevault", displayName:"TitleVault" },
+        pubKeyCredParams: [{ type:"public-key", alg:-7 }, { type:"public-key", alg:-257 }],
+        authenticatorSelection: { authenticatorAttachment:"platform", userVerification:"required" },
+        timeout: 60000
+      }}).then(function(cred){
+        if(pmMode !== "setup"){ pmPendingCred = null; return; }
+        pmPendingCred = b64url(cred.rawId);
+        if(t) t.checked = true;
+        toast("Fingerprint set ✓ — now enter your PIN");
+      }).catch(function(){
+        pmPendingCred = null;
+        if(pmMode !== "setup") return;
+        if(t) t.checked = false;
+        toast("Fingerprint not set — PIN only, or try again.");
+      });
+    }catch(e){
+      pmPendingCred = null;
+      if(t) t.checked = false;
+      toast("Fingerprint not set — PIN only, or try again.");
+    }
   }
   function pmError(msg){ document.getElementById("pmErr").textContent = msg; }
   document.getElementById("pmCancel").addEventListener("click", closePinModal);
+  document.getElementById("pmFpToggle").addEventListener("change", function(){
+    if(pmMode !== "setup") return;
+    if(this.checked){ enrollForPinModal(); }
+    else { pmPendingCred = null; }
+  });
   document.getElementById("pinModal").addEventListener("click", function(e){ if(e.target === this) closePinModal(); });
   document.getElementById("pmOk").addEventListener("click", function(){
     var cur = document.getElementById("pmCur").value,
@@ -2192,9 +2237,11 @@
       var ans = document.getElementById("pmAnswer").value.trim();
       if(!ans) return pmError("Please answer the security question — it is the only way back in if you forget the PIN.");
       var wantFp = !!(fpSupported && document.getElementById("pmFpToggle") && document.getElementById("pmFpToggle").checked);
-      lock = { pin:hashStr(nw), q:document.getElementById("pmQuestion").value, a:hashStr(ans.toLowerCase()), fp:false, cred:"" };
+      var heldCred = (wantFp && pmPendingCred) ? pmPendingCred : "";
+      lock = { pin:hashStr(nw), q:document.getElementById("pmQuestion").value, a:hashStr(ans.toLowerCase()), fp:!!heldCred, cred:heldCred };
       saveLock(); closePinModal();
-      if(wantFp){ enrollFingerprint(); }
+      if(heldCred){ toast("App lock is on 🔒 Fingerprint on 👆"); }
+      else if(wantFp){ enrollFingerprint(); }
       else { toast("App lock is on 🔒"); }
     }else if(pmMode === "off"){
       if(!lock || hashStr(cur) !== lock.pin) return pmError("Wrong PIN.");
