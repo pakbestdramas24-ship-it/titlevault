@@ -124,6 +124,11 @@
 
   /* form */
   .form{display:flex;flex-direction:column;gap:10px;}
+  /* two fields side by side in one row */
+  .form-row{display:flex;gap:8px;align-items:flex-start;}
+  .form-row .fld{flex:1;min-width:0;}
+  .form-row .fld.wide{flex:1.55;}
+  .form-row .fld select{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .fld label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:0 2px 4px;}
   .fld input,.fld select,.fld textarea{
     width:100%;background:var(--input);border:1px solid var(--line);border-radius:10px;
@@ -153,6 +158,13 @@
   }
   .dd-opt:active{background:var(--card2);}
   .dd-opt .ot{flex:1;word-break:break-word;}
+  /* channel letter badge (Channel dropdown + closed field only) */
+  .ch-badge{
+    flex:none;width:22px;height:22px;border-radius:6px;color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:800;line-height:1;
+  }
+  .ch-badge[hidden]{display:none;}
   .dd-opt .ck{flex:none;color:var(--gold);font-weight:800;visibility:hidden;}
   .dd-opt.selected{background:var(--card2);}
   .dd-opt.selected .ck{visibility:visible;}
@@ -294,37 +306,41 @@
           <label for="fName">Name *</label>
           <input id="fName" type="text" placeholder="e.g. Money Heist 2018 S01" />
         </div>
-        <div class="fld">
-          <label for="fCat">Category</label>
-          <select id="fCat"></select>
+        <div class="form-row">
+          <div class="fld wide">
+            <label for="fCat">Category</label>
+            <select id="fCat"></select>
+          </div>
+          <div class="fld">
+            <label for="fRating">Rating</label>
+            <input id="fRating" type="text" inputmode="decimal" placeholder="e.g. 9.2/10" />
+          </div>
         </div>
-        <div class="fld">
-          <label>Genre</label>
-          <div class="dd" id="ddGenre">
-            <button type="button" class="dd-field" id="genreField" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val ph" id="genreVal">Select genre</span><span class="dd-caret">▾</span></button>
-            <div class="dd-panel" id="genrePanel" hidden>
-              <div id="genreList"></div>
-              <div class="dd-other">
-                <button type="button" class="dd-opt" id="genreOtherBtn"><span class="ot">Other</span><span class="ck">✓</span></button>
-                <input id="genreOtherInput" type="text" placeholder="Type custom genre" hidden />
+        <div class="form-row">
+          <div class="fld">
+            <label>Genre</label>
+            <div class="dd" id="ddGenre">
+              <button type="button" class="dd-field" id="genreField" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val ph" id="genreVal">Select genre</span><span class="dd-caret">▾</span></button>
+              <div class="dd-panel" id="genrePanel" hidden>
+                <div id="genreList"></div>
+                <div class="dd-other">
+                  <button type="button" class="dd-opt" id="genreOtherBtn"><span class="ot">Other</span><span class="ck">✓</span></button>
+                  <input id="genreOtherInput" type="text" placeholder="Type custom genre" hidden />
+                </div>
               </div>
             </div>
           </div>
-        </div>
-        <div class="fld">
-          <label for="fRating">Rating</label>
-          <input id="fRating" type="text" inputmode="decimal" placeholder="e.g. 9.2/10" />
-        </div>
-        <div class="fld">
-          <label>Channel</label>
-          <div class="dd" id="ddChannel">
-            <button type="button" class="dd-field" id="channelField" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val ph" id="channelVal">Select channel</span><span class="dd-caret">▾</span></button>
-            <div class="dd-panel" id="channelPanel" hidden>
-              <div class="dd-search"><input id="channelSearch" type="search" placeholder="Search channels…" /></div>
-              <div id="channelList"></div>
-              <div class="dd-other">
-                <button type="button" class="dd-opt" id="channelOtherBtn"><span class="ot">Other</span><span class="ck">✓</span></button>
-                <input id="channelOtherInput" type="text" placeholder="Type custom channel" hidden />
+          <div class="fld">
+            <label>Channel</label>
+            <div class="dd" id="ddChannel">
+              <button type="button" class="dd-field" id="channelField" aria-haspopup="listbox" aria-expanded="false"><span class="ch-badge" id="channelBadge" hidden></span><span class="dd-val ph" id="channelVal">Select channel</span><span class="dd-caret">▾</span></button>
+              <div class="dd-panel" id="channelPanel" hidden>
+                <div class="dd-search"><input id="channelSearch" type="search" placeholder="Search channels…" /></div>
+                <div id="channelList"></div>
+                <div class="dd-other">
+                  <button type="button" class="dd-opt" id="channelOtherBtn"><span class="ot">Other</span><span class="ck">✓</span></button>
+                  <input id="channelOtherInput" type="text" placeholder="Type custom channel" hidden />
+                </div>
               </div>
             </div>
           </div>
@@ -709,15 +725,44 @@
   });
 
   /* channel */
+  var CH_COLORS = {
+    "Netflix":"#e50914", "Amazon Prime Video":"#00a8e1", "Disney+":"#113ccf",
+    "Disney+ Hotstar":"#1f80e0", "HBO Max":"#5822b4", "Apple TV+":"#111111",
+    "Hulu":"#1a9e54", "Paramount+":"#0064ff", "Peacock":"#111111",
+    "YouTube":"#ff0000", "SonyLIV":"#2e9e4f", "Zee5":"#8230c6",
+    "MX Player":"#fb8c00", "JioCinema":"#1a56c4", "Voot":"#5a2d82",
+    "Eros Now":"#ed1c24", "AltBalaji":"#263238", "Viu":"#ffb800",
+    "Crunchyroll":"#f47521", "MUBI":"#1c39bb", "Lionsgate Play":"#1a1a2e",
+    "discovery+":"#0067e0", "Hoichoi":"#e4002b", "Aha":"#f26522", "Sun NXT":"#d32f2f"
+  };
+  var CH_PALETTE = ["#7c4dff","#00897b","#c2185b","#3949ab","#00838f","#6d4c41","#4527a0","#ad1457","#00695c","#283593","#8e24aa","#5e35b1","#00acc1","#7b1fa2","#303f9f","#0097a7"];
+  function chColor(name){
+    if(CH_COLORS[name]) return CH_COLORS[name];
+    var h = 0;
+    for(var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    return CH_PALETTE[h % CH_PALETTE.length];
+  }
+  function chBadgeStyle(name){
+    return 'background:' + chColor(name) + ';color:' + (name === "Viu" ? "#221100" : "#fff");
+  }
+  function chanOptHTML(name, selected){
+    return '<button type="button" class="dd-opt' + (selected ? ' selected' : '') + '" data-val="' + esc(name) + '"><span class="ch-badge" style="' + chBadgeStyle(name) + '">' + esc(name.charAt(0).toUpperCase()) + '</span><span class="ot">' + esc(name) + '</span><span class="ck">✓</span></button>';
+  }
   function renderChannel(){
     setFieldVal("channelVal", channelValue(), "Select channel");
+    var cv = channelValue(), bd = document.getElementById("channelBadge");
+    if(cv){
+      bd.hidden = false;
+      bd.textContent = cv.charAt(0).toUpperCase();
+      bd.setAttribute("style", chBadgeStyle(cv));
+    } else bd.hidden = true;
     var q = document.getElementById("channelSearch").value.trim().toLowerCase();
     var html = "";
     CHANNEL_GROUPS.forEach(function(g){
       var opts = g.options.filter(function(o){ return !q || o.toLowerCase().indexOf(q) > -1; });
       if(!opts.length) return;
       html += '<div class="dd-group">'+esc(g.label)+'</div>';
-      html += opts.map(function(o){ return optHTML(o, channelSel === o); }).join("");
+      html += opts.map(function(o){ return chanOptHTML(o, channelSel === o); }).join("");
     });
     if(!html) html = '<div class="dd-none">No channel found.</div>';
     document.getElementById("channelList").innerHTML = html;
