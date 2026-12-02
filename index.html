@@ -130,6 +130,48 @@
   }
   .fld textarea{min-height:96px;resize:vertical;}
   .fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--gold);}
+  /* dropdown pickers (Genre / Channel / Quality) */
+  .dd{position:relative;}
+  .dd-field{
+    width:100%;background:var(--input);border:1px solid var(--line);border-radius:10px;
+    padding:9px 11px;min-height:42px;display:flex;align-items:center;gap:8px;text-align:left;
+  }
+  .dd-field:focus{border-color:var(--gold);outline:none;}
+  .dd-val{flex:1;font-weight:600;word-break:break-word;}
+  .dd-val.ph{color:var(--faint);font-weight:500;}
+  .dd-caret{color:var(--faint);font-size:13px;flex:none;}
+  .dd-panel{
+    position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:50;
+    background:var(--card);border:1px solid var(--line);border-radius:10px;
+    box-shadow:var(--shadow);padding:6px;max-height:264px;overflow-y:auto;
+  }
+  .dd-panel[hidden]{display:none;}
+  .dd-opt{
+    width:100%;display:flex;align-items:center;gap:8px;background:transparent;border:none;
+    border-radius:8px;padding:8px 10px;min-height:38px;text-align:left;font-weight:600;font-size:14px;
+  }
+  .dd-opt:active{background:var(--card2);}
+  .dd-opt .ot{flex:1;word-break:break-word;}
+  .dd-opt .ck{flex:none;color:var(--gold);font-weight:800;visibility:hidden;}
+  .dd-opt.selected{background:var(--card2);}
+  .dd-opt.selected .ck{visibility:visible;}
+  .dd-group{
+    font-size:12px;font-weight:800;color:var(--orange);padding:8px 10px 3px;letter-spacing:.3px;
+  }
+  .dd-search{padding:2px 2px 6px;position:sticky;top:-6px;background:var(--card);}
+  .dd-search input{
+    width:100%;background:var(--input);border:1px solid var(--line);border-radius:8px;
+    padding:8px 10px;min-height:38px;outline:none;font-size:14px;
+  }
+  .dd-search input:focus{border-color:var(--gold);}
+  .dd-other{border-top:1px solid var(--line);margin-top:4px;padding-top:4px;}
+  .dd-other input{
+    width:100%;background:var(--input);border:1px solid var(--line);border-radius:8px;
+    padding:8px 10px;min-height:38px;outline:none;font-size:14px;margin-top:4px;
+  }
+  .dd-other input:focus{border-color:var(--gold);}
+  .dd-none{padding:10px;color:var(--muted);font-size:13px;text-align:center;}
+
   .fposter{display:flex;gap:10px;align-items:center;}
   .fposter .poster{width:74px;height:98px;font-size:11px;}
   .fposter .poster .pe{font-size:24px;}
@@ -248,20 +290,48 @@
           <select id="fCat"></select>
         </div>
         <div class="fld">
-          <label for="fGenre">Genre</label>
-          <input id="fGenre" type="text" placeholder="e.g. Crime, Thriller" />
+          <label>Genre</label>
+          <div class="dd" id="ddGenre">
+            <button type="button" class="dd-field" id="genreField" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val ph" id="genreVal">Select genre</span><span class="dd-caret">▾</span></button>
+            <div class="dd-panel" id="genrePanel" hidden>
+              <div id="genreList"></div>
+              <div class="dd-other">
+                <button type="button" class="dd-opt" id="genreOtherBtn"><span class="ot">Other</span><span class="ck">✓</span></button>
+                <input id="genreOtherInput" type="text" placeholder="Type custom genre" hidden />
+              </div>
+            </div>
+          </div>
         </div>
         <div class="fld">
           <label for="fRating">Rating</label>
           <input id="fRating" type="text" inputmode="decimal" placeholder="e.g. 9.2/10" />
         </div>
         <div class="fld">
-          <label for="fChannel">Channel</label>
-          <input id="fChannel" type="text" placeholder="e.g. Netflix" />
+          <label>Channel</label>
+          <div class="dd" id="ddChannel">
+            <button type="button" class="dd-field" id="channelField" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val ph" id="channelVal">Select channel</span><span class="dd-caret">▾</span></button>
+            <div class="dd-panel" id="channelPanel" hidden>
+              <div class="dd-search"><input id="channelSearch" type="search" placeholder="Search channels…" /></div>
+              <div id="channelList"></div>
+              <div class="dd-other">
+                <button type="button" class="dd-opt" id="channelOtherBtn"><span class="ot">Other</span><span class="ck">✓</span></button>
+                <input id="channelOtherInput" type="text" placeholder="Type custom channel" hidden />
+              </div>
+            </div>
+          </div>
         </div>
         <div class="fld">
-          <label for="fQuality">Quality</label>
-          <input id="fQuality" type="text" placeholder="e.g. Webdl mp4" />
+          <label>Quality</label>
+          <div class="dd" id="ddQuality">
+            <button type="button" class="dd-field" id="qualityField" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val ph" id="qualityVal">Select quality</span><span class="dd-caret">▾</span></button>
+            <div class="dd-panel" id="qualityPanel" hidden>
+              <div id="qualityList"></div>
+              <div class="dd-other">
+                <button type="button" class="dd-opt" id="qualityOtherBtn"><span class="ot">Other</span><span class="ck">✓</span></button>
+                <input id="qualityOtherInput" type="text" placeholder="Type custom quality" hidden />
+              </div>
+            </div>
+          </div>
         </div>
         <div class="fld">
           <label for="fDuration">Duration</label>
@@ -341,6 +411,15 @@
 (function(){
   "use strict";
   var CATS = ["English Seasons","Indian Seasons","Turkish Seasons","English Movies","English Movies Series","Indian Movies","Indian Movies Series","Pakistani Movies","Pakistani Dramas","Cartoons"];
+  var GENRES = ["Action","Adventure","Animation","Biography","Comedy","Crime","Documentary","Drama","Family","Fantasy","Film-Noir","History","Horror","Music","Musical","Mystery","Romance","Sci-Fi","Sport","Thriller","War","Western","Short","Superhero"];
+  var CHANNEL_GROUPS = [
+    { label:"Streaming", options:["Netflix","Amazon Prime Video","Disney+","Disney+ Hotstar","HBO Max","Apple TV+","Hulu","Paramount+","Peacock","YouTube","SonyLIV","Zee5","MX Player","JioCinema","Voot","Eros Now","AltBalaji","Viu","Crunchyroll","MUBI","Lionsgate Play","discovery+","Hoichoi","Aha","Sun NXT"] },
+    { label:"TV Channels", options:["HBO","BBC One","ITV","Channel 4","AMC","FX","NBC","CBS","ABC","FOX","The CW","Showtime","Starz","Sky Atlantic","TRT 1","Kanal D","Show TV","ATV","Star TV","Star Plus","Sony TV","Zee TV","Colors TV","Star Bharat","&TV","Geo TV","ARY Digital","Hum TV","Green TV","PTV","Express TV","A-Plus","Urdu 1"] },
+    { label:"Studios", options:["Marvel Studios","DC Studios","Warner Bros","Universal Pictures","Paramount Pictures","20th Century Studios","A24","Yash Raj Films (YRF)","Dharma Productions","Red Chillies Entertainment","Eros International","T-Series","Geo Films","ARY Films","Hum Films"] }
+  ];
+  var CHANNELS_ALL = [];
+  CHANNEL_GROUPS.forEach(function(g){ g.options.forEach(function(o){ CHANNELS_ALL.push(o); }); });
+  var QUALITIES = ["CAM","HDCAM","HDTS","HDTC","HDRip","DVDRip","BRRip","BluRay","WEB-DL","WEBRip","HDTV","480p","720p","1080p","2160p (4K)","4K HDR","Dolby Vision","mp4","mkv","avi","x264","x265 (HEVC)","WEB-DL mp4"];
   var KEY = "titlevault-v1";
   var TKEY = "titlevault-theme";
 
@@ -522,6 +601,195 @@
     });
   });
 
+  /* ---------- dropdowns: genre (multi) / channel / quality ---------- */
+  var genreSel = [];        // selected genres from GENRES, kept in list order
+  var genreCustom = "";     // "Other" text (also holds saved values not in the list)
+  var genreOtherOpen = false;
+  var channelSel = "";      // selected channel from the list, "" when none/custom
+  var channelCustom = "";   // "Other" text (also holds a saved value not in the list)
+  var channelOtherOpen = false;
+  var qualitySel = "";      // selected quality from the list, "" when none/custom
+  var qualityCustom = "";   // "Other" text (also holds a saved value not in the list)
+  var qualityOtherOpen = false;
+
+  function genreValue(){
+    var parts = genreSel.slice();
+    if(genreCustom.trim()) parts.push(genreCustom.trim());
+    return parts.join(", ");
+  }
+  function channelValue(){ return channelSel || channelCustom.trim(); }
+  function qualityValue(){ return qualitySel || qualityCustom.trim(); }
+
+  function setFieldVal(id, val, ph){
+    var el = document.getElementById(id);
+    el.textContent = val || ph;
+    el.classList.toggle("ph", !val);
+  }
+  function optHTML(name, selected){
+    return '<button type="button" class="dd-opt'+(selected?' selected':'')+'" data-val="'+esc(name)+'"><span class="ot">'+esc(name)+'</span><span class="ck">✓</span></button>';
+  }
+  function bindOpts(container, fn){
+    container.querySelectorAll(".dd-opt[data-val]").forEach(function(b){
+      b.addEventListener("click", function(){ fn(b.getAttribute("data-val")); });
+    });
+  }
+
+  /* genre */
+  function renderGenre(){
+    setFieldVal("genreVal", genreValue(), "Select genre");
+    document.getElementById("genreList").innerHTML = GENRES.map(function(g){
+      return optHTML(g, genreSel.indexOf(g) > -1);
+    }).join("");
+    bindOpts(document.getElementById("genreList"), function(g){
+      var i = genreSel.indexOf(g);
+      if(i > -1) genreSel.splice(i,1); else genreSel.push(g);
+      genreSel.sort(function(a,b){ return GENRES.indexOf(a) - GENRES.indexOf(b); });
+      renderGenre();
+    });
+    var ob = document.getElementById("genreOtherBtn");
+    ob.classList.toggle("selected", genreOtherOpen || !!genreCustom.trim());
+    ob.querySelector(".ck").style.visibility = (genreOtherOpen || genreCustom.trim()) ? "visible" : "hidden";
+    var inp = document.getElementById("genreOtherInput");
+    inp.hidden = !genreOtherOpen;
+    if(inp.value !== genreCustom) inp.value = genreCustom;
+  }
+  function setGenreFromString(s){
+    genreSel = []; genreCustom = ""; genreOtherOpen = false;
+    if(s){
+      var others = [];
+      String(s).split(",").forEach(function(p){
+        p = p.trim(); if(!p) return;
+        if(GENRES.indexOf(p) > -1){ if(genreSel.indexOf(p) === -1) genreSel.push(p); }
+        else others.push(p);
+      });
+      genreSel.sort(function(a,b){ return GENRES.indexOf(a) - GENRES.indexOf(b); });
+      if(others.length){ genreCustom = others.join(", "); genreOtherOpen = true; }
+    }
+    renderGenre();
+  }
+  document.getElementById("genreOtherBtn").addEventListener("click", function(){
+    genreOtherOpen = !genreOtherOpen;
+    if(!genreOtherOpen){ genreCustom = ""; document.getElementById("genreOtherInput").value = ""; }
+    renderGenre();
+    if(genreOtherOpen) document.getElementById("genreOtherInput").focus();
+  });
+  document.getElementById("genreOtherInput").addEventListener("input", function(){
+    genreCustom = this.value; renderGenre(); this.focus();
+  });
+
+  /* channel */
+  function renderChannel(){
+    setFieldVal("channelVal", channelValue(), "Select channel");
+    var q = document.getElementById("channelSearch").value.trim().toLowerCase();
+    var html = "";
+    CHANNEL_GROUPS.forEach(function(g){
+      var opts = g.options.filter(function(o){ return !q || o.toLowerCase().indexOf(q) > -1; });
+      if(!opts.length) return;
+      html += '<div class="dd-group">'+esc(g.label)+'</div>';
+      html += opts.map(function(o){ return optHTML(o, channelSel === o); }).join("");
+    });
+    if(!html) html = '<div class="dd-none">No channel found.</div>';
+    document.getElementById("channelList").innerHTML = html;
+    bindOpts(document.getElementById("channelList"), function(o){
+      channelSel = o; channelCustom = ""; channelOtherOpen = false;
+      document.getElementById("channelOtherInput").value = "";
+      renderChannel(); closePanel("channel");
+    });
+    var ob = document.getElementById("channelOtherBtn");
+    var osel = channelOtherOpen || (!channelSel && !!channelCustom.trim());
+    ob.classList.toggle("selected", osel);
+    ob.querySelector(".ck").style.visibility = osel ? "visible" : "hidden";
+    var inp = document.getElementById("channelOtherInput");
+    inp.hidden = !channelOtherOpen;
+    if(inp.value !== channelCustom) inp.value = channelCustom;
+  }
+  function setChannelFromString(s){
+    channelSel = ""; channelCustom = ""; channelOtherOpen = false;
+    document.getElementById("channelSearch").value = "";
+    document.getElementById("channelOtherInput").value = "";
+    if(s){
+      if(CHANNELS_ALL.indexOf(s) > -1) channelSel = s;
+      else { channelCustom = s; channelOtherOpen = true; }
+    }
+    renderChannel();
+  }
+  document.getElementById("channelSearch").addEventListener("input", renderChannel);
+  document.getElementById("channelOtherBtn").addEventListener("click", function(){
+    channelOtherOpen = !channelOtherOpen;
+    if(channelOtherOpen){ channelSel = ""; }
+    else { channelCustom = ""; document.getElementById("channelOtherInput").value = ""; }
+    renderChannel();
+    if(channelOtherOpen) document.getElementById("channelOtherInput").focus();
+  });
+  document.getElementById("channelOtherInput").addEventListener("input", function(){
+    channelCustom = this.value; channelSel = ""; renderChannel(); this.focus();
+  });
+
+  /* quality */
+  function renderQuality(){
+    setFieldVal("qualityVal", qualityValue(), "Select quality");
+    document.getElementById("qualityList").innerHTML = QUALITIES.map(function(q){
+      return optHTML(q, qualitySel === q);
+    }).join("");
+    bindOpts(document.getElementById("qualityList"), function(q){
+      qualitySel = q; qualityCustom = ""; qualityOtherOpen = false;
+      document.getElementById("qualityOtherInput").value = "";
+      renderQuality(); closePanel("quality");
+    });
+    var ob = document.getElementById("qualityOtherBtn");
+    var osel = qualityOtherOpen || (!qualitySel && !!qualityCustom.trim());
+    ob.classList.toggle("selected", osel);
+    ob.querySelector(".ck").style.visibility = osel ? "visible" : "hidden";
+    var inp = document.getElementById("qualityOtherInput");
+    inp.hidden = !qualityOtherOpen;
+    if(inp.value !== qualityCustom) inp.value = qualityCustom;
+  }
+  function setQualityFromString(s){
+    qualitySel = ""; qualityCustom = ""; qualityOtherOpen = false;
+    document.getElementById("qualityOtherInput").value = "";
+    if(s){
+      if(QUALITIES.indexOf(s) > -1) qualitySel = s;
+      else { qualityCustom = s; qualityOtherOpen = true; }
+    }
+    renderQuality();
+  }
+  document.getElementById("qualityOtherBtn").addEventListener("click", function(){
+    qualityOtherOpen = !qualityOtherOpen;
+    if(qualityOtherOpen){ qualitySel = ""; }
+    else { qualityCustom = ""; document.getElementById("qualityOtherInput").value = ""; }
+    renderQuality();
+    if(qualityOtherOpen) document.getElementById("qualityOtherInput").focus();
+  });
+  document.getElementById("qualityOtherInput").addEventListener("input", function(){
+    qualityCustom = this.value; qualitySel = ""; renderQuality(); this.focus();
+  });
+
+  /* panel open / close */
+  var PANELS = { genre:"genrePanel", channel:"channelPanel", quality:"qualityPanel" };
+  var FIELDS = { genre:"genreField", channel:"channelField", quality:"qualityField" };
+  function closePanel(k){
+    document.getElementById(PANELS[k]).hidden = true;
+    document.getElementById(FIELDS[k]).setAttribute("aria-expanded","false");
+  }
+  function closeAllPanels(){ for(var k in PANELS) closePanel(k); }
+  function togglePanel(k){
+    var p = document.getElementById(PANELS[k]);
+    var willOpen = p.hidden;
+    closeAllPanels();
+    if(willOpen){
+      p.hidden = false;
+      document.getElementById(FIELDS[k]).setAttribute("aria-expanded","true");
+      if(k === "channel") renderChannel();
+    }
+  }
+  Object.keys(PANELS).forEach(function(k){
+    document.getElementById(FIELDS[k]).addEventListener("click", function(e){
+      e.stopPropagation(); togglePanel(k);
+    });
+    document.getElementById(PANELS[k]).addEventListener("click", function(e){ e.stopPropagation(); });
+  });
+  document.addEventListener("click", function(){ closeAllPanels(); });
+
   /* ---------- form ---------- */
   var formId = null, formPoster = "";
   var catSel = document.getElementById("fCat");
@@ -533,10 +801,11 @@
     document.getElementById("formTitle").textContent = t ? "Edit Title" : "Add Title";
     document.getElementById("fName").value = t ? t.name : "";
     catSel.value = t ? t.category : (state.cat || CATS[0]);
-    document.getElementById("fGenre").value = t ? (t.genre||"") : "";
+    closeAllPanels();
+    setGenreFromString(t ? (t.genre||"") : "");
     document.getElementById("fRating").value = t ? (t.rating||"") : "";
-    document.getElementById("fChannel").value = t ? (t.channel||"") : "";
-    document.getElementById("fQuality").value = t ? (t.quality||"") : "";
+    setChannelFromString(t ? (t.channel||"") : "");
+    setQualityFromString(t ? (t.quality||"") : "");
     document.getElementById("fDuration").value = t ? (t.duration||"") : "";
     document.getElementById("fDrive").value = t ? (t.drive||"") : "";
     document.getElementById("fStory").value = t ? (t.story||"") : "";
@@ -556,10 +825,10 @@
     if(!name){ toast("Please enter a name."); document.getElementById("fName").focus(); return; }
     var data = {
       name:name, category:catSel.value,
-      genre:document.getElementById("fGenre").value.trim(),
+      genre:genreValue(),
       rating:document.getElementById("fRating").value.trim(),
-      channel:document.getElementById("fChannel").value.trim(),
-      quality:document.getElementById("fQuality").value.trim(),
+      channel:channelValue(),
+      quality:qualityValue(),
       duration:document.getElementById("fDuration").value.trim(),
       drive:document.getElementById("fDrive").value.trim(),
       story:document.getElementById("fStory").value.trim(),
