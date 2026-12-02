@@ -227,6 +227,25 @@
   .setbtn{width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-weight:600;min-height:48px;margin-bottom:8px;}
   .setbtn:active{background:var(--card2);}
 
+  /* pdf report */
+  .paper{
+    background:#ffffff;color:#171b2a;border-radius:8px;box-shadow:var(--shadow);
+    padding:16px 14px 12px;margin-top:10px;
+  }
+  .paper .pt{font-size:19px;font-weight:800;line-height:1.15;}
+  .paper .pt b{color:#d99a17;font-weight:800;}
+  .paper .ps{font-size:13px;font-weight:700;color:#3c4356;margin-top:2px;}
+  .paper .pg{font-size:11px;color:#7a8199;margin-top:1px;}
+  .paper .prule{height:3px;background:var(--gold);border-radius:2px;margin:9px 0 0;}
+  .ptable{width:100%;border-collapse:collapse;margin-top:9px;font-size:12.5px;table-layout:fixed;}
+  .ptable th,.ptable td{border:1px solid #d8dce8;padding:5px 7px;text-align:left;vertical-align:top;word-break:break-word;overflow-wrap:anywhere;line-height:1.3;}
+  .ptable th{background:var(--gold);color:var(--gold-t);font-weight:800;font-size:12px;}
+  .ptable tr.alt td{background:#f8f9fc;}
+  .ptable tr.pg-row td{background:#eef0f6;font-weight:800;}
+  .ptable td.pr{color:#a9760a;font-weight:700;}
+  .paper .ptot{margin-top:9px;font-weight:800;font-size:13px;text-align:right;}
+  .paper .pempty{padding:16px 6px 8px;text-align:center;color:#7a8199;font-size:13px;}
+
   /* confirm modal */
   .modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:20px;}
   .modal.open{display:flex;}
@@ -436,9 +455,23 @@
       </div>
       <button class="setbtn" id="btnBackup">⬇️ Backup — Export JSON File</button>
       <button class="setbtn" id="btnRestore">⬆️ Restore — Import JSON File</button>
+      <button class="setbtn" id="btnPdf">📄 Export as PDF</button>
       <div class="setrow">
         <span class="sl2">Version</span>
         <span class="sv">1.0</span>
+      </div>
+    </section>
+
+    <!-- PDF REPORT -->
+    <section class="view" id="view-pdf">
+      <h1 class="page">PDF Report</h1>
+      <div class="fld">
+        <label for="pdfCat">Category</label>
+        <select id="pdfCat"></select>
+      </div>
+      <div class="paper" id="pdfPaper"></div>
+      <div class="btnrow">
+        <button class="btn primary" id="btnDownloadPdf">⬇️ Download PDF</button>
       </div>
     </section>
   </main>
@@ -459,6 +492,7 @@
   </div>
   <div class="toast" id="toast"></div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 (function(){
   "use strict";
@@ -516,7 +550,7 @@
   });
 
   /* ---------- navigation ---------- */
-  var views = ["dashboard","list","detail","form","search","rejected","settings"];
+  var views = ["dashboard","list","detail","form","search","rejected","settings","pdf"];
   var cur = { view:"dashboard", cat:null, id:null };
   var fab = document.getElementById("fabAdd");
 
@@ -532,6 +566,7 @@
     if(state.view==="rejected") renderRejected();
     if(state.view==="detail") renderDetail(state.id);
     if(state.view==="form") renderForm(state);
+    if(state.view==="pdf") renderPdf();
     if(state.view==="search"){ renderSearch(); }
     show(state.view);
     var h = {view:state.view, cat:state.cat||null, id:state.id||null};
@@ -547,6 +582,7 @@
     if(cur.view==="rejected") renderRejected();
     if(cur.view==="detail") renderDetail(cur.id);
     if(cur.view==="form") renderForm(cur);
+    if(cur.view==="pdf") renderPdf();
     if(cur.view==="search") renderSearch();
     show(cur.view);
   });
@@ -1051,6 +1087,159 @@
       }catch(err){ toast("That file is not a valid TitleVault backup."); }
     };
     rd.readAsText(file);
+  });
+
+  /* ---------- pdf report ---------- */
+  var pdfSel = document.getElementById("pdfCat");
+  pdfSel.innerHTML = '<option value="">All Categories</option>' + CATS.map(function(c){
+    return '<option value="'+esc(c)+'">'+esc(c)+'</option>';
+  }).join("");
+  var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  var pdfStamp = "", pdfStampFile = "";
+  function pad2(n){ return (n<10?"0":"")+n; }
+  /* Active titles only (Rejected excluded), grouped by category, name-sorted —
+     exactly what the preview shows and the downloaded PDF contains. */
+  function pdfGroups(){
+    var sel = pdfSel.value;
+    var cats = sel ? [sel] : CATS;
+    var out = [];
+    cats.forEach(function(c){
+      var items = titles.filter(function(t){ return t.category===c && !t.rejected; });
+      items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+      if(items.length) out.push({cat:c, items:items});
+    });
+    return out;
+  }
+  function pdfTotal(groups){
+    var n = 0; groups.forEach(function(g){ n += g.items.length; }); return n;
+  }
+  function renderPdf(){
+    var now = new Date();
+    pdfStamp = "Generated on: " + now.getDate() + " " + MONTHS[now.getMonth()] + " " + now.getFullYear();
+    pdfStampFile = now.getFullYear() + "-" + pad2(now.getMonth()+1) + "-" + pad2(now.getDate());
+    renderPdfPreview();
+  }
+  function renderPdfPreview(){
+    var sel = pdfSel.value;
+    var groups = pdfGroups();
+    var total = pdfTotal(groups);
+    var html = '<div class="pt">Title<b>Vault</b></div>'
+      + '<div class="ps">'+esc(sel || "All Categories")+'</div>'
+      + '<div class="pg">'+esc(pdfStamp)+'</div>'
+      + '<div class="prule"></div>';
+    if(!total){
+      html += '<div class="pempty">No titles found.</div>';
+    }else{
+      html += '<table class="ptable"><colgroup><col style="width:42%"><col style="width:25%"><col style="width:12%"><col style="width:21%"></colgroup>'
+        + '<thead><tr><th>Name</th><th>Genre</th><th>Rating</th><th>Channel</th></tr></thead><tbody>';
+      groups.forEach(function(g){
+        if(!sel) html += '<tr class="pg-row"><td colspan="4">'+esc(g.cat)+' ('+g.items.length+')</td></tr>';
+        g.items.forEach(function(t, i){
+          html += '<tr'+(i%2?' class="alt"':'')+'><td>'+esc(t.name)+'</td><td>'+esc(t.genre||"—")+'</td><td class="pr">'+esc(t.rating||"—")+'</td><td>'+esc(t.channel||"—")+'</td></tr>';
+        });
+      });
+      html += '</tbody></table>';
+    }
+    html += '<div class="ptot">Total: '+total+' titles</div>';
+    document.getElementById("pdfPaper").innerHTML = html;
+  }
+  pdfSel.addEventListener("change", renderPdfPreview);
+  document.getElementById("btnPdf").addEventListener("click", function(){ go({view:"pdf"}); });
+
+  document.getElementById("btnDownloadPdf").addEventListener("click", function(){
+    if(!window.jspdf || !window.jspdf.jsPDF){
+      toast("PDF tool is still loading — check your internet and try again.");
+      return;
+    }
+    var sel = pdfSel.value;
+    var groups = pdfGroups();
+    var total = pdfTotal(groups);
+    var doc = new window.jspdf.jsPDF({ unit:"mm", format:"a4" });
+    var M = 14, PW = 210, PH = 297, W = PW - M*2, BOT = PH - M;
+    var COLS = [76, 46, 22, 38]; /* Name | Genre | Rating | Channel = 182mm */
+    var HEADS = ["Name", "Genre", "Rating", "Channel"];
+    var LINE = 4.3, y = 16, x, i, j;
+
+    /* title block */
+    doc.setFont("helvetica", "bold"); doc.setFontSize(17); doc.setTextColor(23, 27, 42);
+    doc.text("Title", M, y);
+    var tw = doc.getTextWidth("Title");
+    doc.setTextColor(217, 154, 23);
+    doc.text("Vault", M + tw, y);
+    y += 6.5;
+    doc.setFontSize(12); doc.setTextColor(60, 67, 86);
+    doc.text(sel || "All Categories", M, y);
+    y += 5;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(122, 129, 153);
+    doc.text(pdfStamp, M, y);
+    y += 3;
+    doc.setFillColor(242, 178, 52); doc.rect(M, y, W, 1.1, "F");
+    y += 6;
+
+    function headRow(){
+      doc.setFillColor(242, 178, 52); doc.rect(M, y, W, 7.4, "F");
+      doc.setDrawColor(216, 220, 232); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(26, 20, 5);
+      x = M;
+      for(i = 0; i < 4; i++){
+        doc.rect(x, y, COLS[i], 7.4);
+        doc.text(HEADS[i], x + 2, y + 5);
+        x += COLS[i];
+      }
+      y += 7.4;
+    }
+    function newPage(){ doc.addPage(); y = M; if(total) headRow(); }
+
+    if(!total){
+      doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(122, 129, 153);
+      doc.text("No titles found.", PW/2, y + 8, { align:"center" });
+      y += 14;
+    }else{
+      headRow();
+      groups.forEach(function(g){
+        if(!sel){
+          if(y + 7 > BOT) newPage();
+          doc.setFillColor(238, 240, 246); doc.rect(M, y, W, 7, "F");
+          doc.setDrawColor(216, 220, 232); doc.rect(M, y, W, 7);
+          doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(23, 27, 42);
+          doc.text(g.cat + " (" + g.items.length + ")", M + 2, y + 4.9);
+          y += 7;
+        }
+        g.items.forEach(function(t, ri){
+          var cells = [t.name || "—", t.genre || "—", t.rating || "—", t.channel || "—"];
+          doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+          var lines = cells.map(function(c, ci){ return doc.splitTextToSize(c, COLS[ci] - 4); });
+          var n = 1;
+          lines.forEach(function(l){ if(l.length > n) n = l.length; });
+          var h = 4.6 + (n - 1) * LINE + 2.4;
+          if(y + h > BOT) newPage();
+          if(ri % 2){ doc.setFillColor(248, 249, 252); doc.rect(M, y, W, h, "F"); }
+          doc.setDrawColor(216, 220, 232);
+          x = M;
+          for(i = 0; i < 4; i++){
+            doc.rect(x, y, COLS[i], h);
+            doc.setTextColor.apply(doc, i === 2 ? [169, 118, 10] : [23, 27, 42]);
+            if(i === 2) doc.setFont("helvetica", "bold"); else doc.setFont("helvetica", "normal");
+            for(j = 0; j < lines[i].length; j++) doc.text(lines[i][j], x + 2, y + 4.6 + j * LINE);
+            x += COLS[i];
+          }
+          y += h;
+        });
+      });
+    }
+
+    if(y + 10 > BOT){ doc.addPage(); y = M; }
+    y += 7;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.setTextColor(23, 27, 42);
+    doc.text("Total: " + total + " titles", M + W, y, { align:"right" });
+
+    var pages = doc.getNumberOfPages();
+    for(i = 1; i <= pages; i++){
+      doc.setPage(i);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(150, 155, 170);
+      doc.text("Page " + i + " of " + pages, PW/2, PH - 7, { align:"center" });
+    }
+    doc.save("TitleVault-" + (sel ? sel.replace(/\s+/g, "-") : "All-Categories") + "-" + pdfStampFile + ".pdf");
+    toast("PDF downloaded ✓");
   });
 
   /* ---------- confirm modal ---------- */
