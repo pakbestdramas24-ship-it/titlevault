@@ -266,7 +266,7 @@
   #view-form .fposter .poster{width:38px;height:50px;font-size:8px;}
   #view-form .fposter .poster .pe{font-size:14px;}
   #view-form .hint{margin-top:2px;font-size:11px;}
-  /* MBs size input: right half of the Status row (typed file size in MB) */
+  /* MBs size input: first of the MBs / Duration / Location row (typed file size in MB) */
   #view-form #fMBs{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;}
   /* two fields side by side in one row */
   .form-row{display:flex;gap:5px;align-items:flex-start;}
@@ -535,11 +535,11 @@
             <input id="fRating" type="text" inputmode="decimal" placeholder="e.g. 9.2/10" />
           </div>
         </div>
-        <div class="fld">
-          <label for="fSecondCat">Second Category (optional)</label>
-          <input id="fSecondCat" type="text" placeholder="e.g. Comedy Series" />
-        </div>
         <div class="form-row">
+          <div class="fld">
+            <label for="fSecondCat">Second Category (optional)</label>
+            <input id="fSecondCat" type="text" placeholder="e.g. Comedy Series" />
+          </div>
           <div class="fld">
             <label for="fStatus">Status</label>
             <select id="fStatus">
@@ -547,9 +547,19 @@
               <option value="todo">To Download</option>
             </select>
           </div>
+        </div>
+        <div class="form-row">
           <div class="fld">
             <label for="fMBs">MBs</label>
             <input id="fMBs" type="text" inputmode="decimal" placeholder="0" />
+          </div>
+          <div class="fld">
+            <label for="fDuration">Duration</label>
+            <input id="fDuration" type="text" placeholder="e.g. 10 hrs" />
+          </div>
+          <div class="fld">
+            <label for="fDrive">Location</label>
+            <input id="fDrive" type="text" placeholder="e.g. Drive 1" />
           </div>
         </div>
         <div class="form-row">
@@ -614,16 +624,6 @@
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="fld">
-            <label for="fDuration">Duration</label>
-            <input id="fDuration" type="text" placeholder="e.g. 10 hrs" />
-          </div>
-          <div class="fld">
-            <label for="fDrive">Location</label>
-            <input id="fDrive" type="text" placeholder="e.g. Drive 1" />
           </div>
         </div>
         <div class="fld">
