@@ -165,7 +165,7 @@
   .frow .fv.gold{color:var(--gold);}
   .story{margin-top:14px;}
   .story .sl{font-weight:700;margin:0 2px 6px;}
-  .story .sb{border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:110px;padding:10px 12px;color:var(--text);white-space:pre-wrap;word-break:break-word;}
+  .story .sb{border:none;outline:none;background:transparent;box-shadow:none;min-height:110px;padding:2px 2px 0;color:var(--text);white-space:pre-wrap;word-break:break-word;}
   .story .sb.blank{color:var(--faint);}
   .btnrow{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;}
   .btn{
@@ -460,7 +460,7 @@
         <div class="fields" id="dFields"></div>
       </div>
       <div class="story">
-        <p class="sl">Story Line</p>
+        <p class="sl">Storyline</p>
         <div class="sb" id="dStory"></div>
       </div>
       <div class="btnrow">
@@ -588,8 +588,8 @@
           </div>
         </div>
         <div class="fld">
-          <label for="fStory">Story Line</label>
-          <textarea id="fStory" placeholder="Write the story line…"></textarea>
+          <label for="fStory">Storyline</label>
+          <textarea id="fStory" placeholder="Write the storyline…"></textarea>
         </div>
         <div class="btnrow" style="margin-top:4px;">
           <button type="submit" class="btn primary">Save</button>
@@ -1062,7 +1062,7 @@
       });
     });
     var st = document.getElementById("dStory");
-    st.textContent = t.story || "No story line added.";
+    st.textContent = t.story || "No storyline added.";
     st.classList.toggle("blank", !t.story);
     document.getElementById("btnRejectToggle").textContent = t.rejected ? "↩️ Restore" : "🚫 Mark as Rejected";
     document.getElementById("btnStatusToggle").textContent = isTodo(t) ? "✅ Mark as Downloaded" : "⬇️ Mark as To Download";
