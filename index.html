@@ -58,14 +58,22 @@
   .pt-sub{font-size:11px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .pt-sub:empty{display:none;}
 
-  /* Dashboard / Category nav headings (Dashboard + Category pages) */
-  .navblock{display:flex;flex-direction:column;align-items:flex-start;margin:0 4px 8px;}
-  .navlink{
-    background:none;border:none;padding:1px 4px;min-height:24px;
-    font-size:14px;font-weight:600;color:var(--muted);text-align:left;line-height:1.25;
+  /* Dashboard / Category sheet tabs — one row, like Excel sheet tabs.
+     Sits directly below the header, above the page content, on both pages. */
+  .tabrow{
+    display:flex;gap:0;width:100%;box-sizing:border-box;
+    margin:0 0 10px;padding:0 2px;
+    border-bottom:1px solid var(--line);
   }
-  .navlink.active{color:var(--text);font-weight:800;}
-  .navlink:active{opacity:.65;}
+  .tabbtn{
+    flex:1 1 0;min-width:0;background:none;border:none;border-radius:0;
+    border-bottom:3px solid transparent;margin-bottom:-1px;
+    padding:8px 6px 7px;min-height:40px;
+    font-size:15px;font-weight:600;color:var(--muted);
+    text-align:center;line-height:1.25;white-space:nowrap;
+  }
+  .tabbtn.active{color:var(--text);font-weight:800;border-bottom-color:var(--gold);}
+  .tabbtn:active{opacity:.65;}
   /* category filter on the Category page */
   .catfilter{margin:0 2px 8px;}
   .catfilter label{font-size:12px;margin:0 2px 2px;}
@@ -95,8 +103,6 @@
   .dtable .gbs{font-size:12px;}
   .dhead .qty,.dhead .gbs{font-size:11px;}
   .drow.total .gbs{font-weight:800;font-size:12px;}
-  /* slim "Dashboard" heading directly above the table */
-  .dash-head{font-size:15px;font-weight:800;margin:2px 8px 6px;}
   .drow.rejected{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);}
   .drow.rejected .nm{color:var(--red);font-weight:700;}
   .drow.rejected .qty{color:var(--red);}
@@ -372,10 +378,9 @@
   <main class="wrap">
     <!-- DASHBOARD -->
     <section class="view" id="view-dashboard">
-      <div class="dash-head">Dashboard</div>
-      <div class="navblock">
-        <button type="button" class="navlink" data-nav="dashboard">Dashboard</button>
-        <button type="button" class="navlink" data-nav="category">Category</button>
+      <div class="tabrow" role="tablist" aria-label="Pages">
+        <button type="button" class="tabbtn" data-nav="dashboard" role="tab">Dashboard</button>
+        <button type="button" class="tabbtn" data-nav="category" role="tab">Category</button>
       </div>
       <div class="dtable" id="dashTable"></div>
       <div class="drow rejected" id="dashRejected" role="button" tabindex="0">
@@ -392,9 +397,9 @@
 
     <!-- CATEGORY PAGE (list of titles, filtered by the category dropdown) -->
     <section class="view" id="view-list">
-      <div class="navblock">
-        <button type="button" class="navlink" data-nav="dashboard">Dashboard</button>
-        <button type="button" class="navlink" data-nav="category">Category</button>
+      <div class="tabrow" role="tablist" aria-label="Pages">
+        <button type="button" class="tabbtn" data-nav="dashboard" role="tab">Dashboard</button>
+        <button type="button" class="tabbtn" data-nav="category" role="tab">Category</button>
       </div>
       <div class="fld catfilter">
         <label for="catFilter">Category</label>
@@ -925,14 +930,16 @@
     });
   }
 
-  /* ---------- Dashboard / Category nav headings ---------- */
+  /* ---------- Dashboard / Category sheet tabs ---------- */
   function syncNav(){
     var active = cur.view==="dashboard" ? "dashboard" : (cur.view==="list" ? "category" : "");
-    document.querySelectorAll(".navlink").forEach(function(b){
-      b.classList.toggle("active", b.getAttribute("data-nav")===active);
+    document.querySelectorAll(".tabbtn").forEach(function(b){
+      var on = b.getAttribute("data-nav")===active;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
     });
   }
-  document.querySelectorAll(".navlink").forEach(function(b){
+  document.querySelectorAll(".tabbtn").forEach(function(b){
     b.addEventListener("click", function(){
       if(b.getAttribute("data-nav")==="dashboard"){
         if(cur.view!=="dashboard") go({view:"dashboard"});
