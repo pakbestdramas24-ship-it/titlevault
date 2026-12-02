@@ -627,7 +627,7 @@
       <div id="lockExtra" style="display:none;">
         <button class="setbtn" id="btnChangePin">🔑 Change PIN</button>
       </div>
-      <div class="setrow">
+      <div class="setrow" id="fpRow">
         <span class="sl2">👆 Unlock with Fingerprint</span>
         <label class="switch">
           <input type="checkbox" id="fpToggle" />
@@ -637,10 +637,13 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">2.1</span>
+        <span class="sv">3.1</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
+      </div>
+      <div class="setrow">
+        <span class="sl2">©2026 Muhammad Imran Khan</span>
       </div>
     </section>
 
@@ -1839,7 +1842,13 @@
     document.getElementById("lockExtra").style.display = lockOn() ? "" : "none";
     var ft = document.getElementById("fpToggle");
     ft.checked = !!(lock && lock.fp);
-    ft.disabled = !fpSupported || !lockOn();
+    /* The toggle is only ever disabled when the device has no fingerprint
+       support. With support but no PIN yet it stays live: tapping it (or
+       anywhere on the row) opens the PIN setup modal, where fingerprint
+       can be turned on in the same place. */
+    ft.disabled = !fpSupported;
+    var fpRow = document.getElementById("fpRow");
+    if(fpRow) fpRow.style.cursor = (fpSupported && !lockOn()) ? "pointer" : "";
     document.getElementById("fpNote").textContent = !fpSupported
       ? "Fingerprint not available on this device."
       : (!lockOn()
@@ -1985,13 +1994,28 @@
     }catch(e){ toast("Fingerprint setup failed — PIN still works."); syncSecurityUI(); }
   }
   document.getElementById("fpToggle").addEventListener("change", function(){
-    if(!lockOn()){ syncSecurityUI(); return; }
+    if(!lockOn()){
+      /* No PIN yet: send him to the PIN setup modal — it carries its own
+         fingerprint toggle, and enrolment runs right after the PIN saves. */
+      openPinModal("setup");
+      syncSecurityUI(); /* revert this toggle until the PIN exists */
+      return;
+    }
     if(!this.checked){
       lock.fp = false; lock.cred = ""; saveLock(); syncSecurityUI();
       toast("Fingerprint unlock off.");
       return;
     }
     enrollFingerprint();
+  });
+  /* Tapping the fingerprint row itself (not the toggle) with no PIN set
+     also opens the PIN setup modal — the row is never dead when the
+     device supports fingerprint. Clicks on the toggle are left to the
+     toggle's own change handler above. */
+  document.getElementById("fpRow").addEventListener("click", function(e){
+    if(!fpSupported || lockOn()) return;
+    if(e.target && e.target.closest && e.target.closest(".switch")) return;
+    openPinModal("setup");
   });
 
   /* lock screen */
