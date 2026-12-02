@@ -123,24 +123,27 @@
   .fab:active{transform:scale(.95);}
 
   /* form */
-  .form{display:flex;flex-direction:column;gap:10px;}
+  .form{display:flex;flex-direction:column;gap:9px;}
+  #view-form h1.page{margin:2px 2px 4px;}
+  #view-form .btnrow .btn{min-height:44px;padding:8px 10px;}
+  #view-form .fposter .btn{min-height:40px;padding:7px 12px;font-size:14px;flex:none;}
   /* two fields side by side in one row */
   .form-row{display:flex;gap:8px;align-items:flex-start;}
   .form-row .fld{flex:1;min-width:0;}
   .form-row .fld.wide{flex:1.55;}
   .form-row .fld select{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .fld label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:0 2px 4px;}
+  .fld label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:0 2px 3px;}
   .fld input,.fld select,.fld textarea{
     width:100%;background:var(--input);border:1px solid var(--line);border-radius:10px;
-    padding:9px 11px;min-height:42px;outline:none;
+    padding:8px 10px;min-height:44px;outline:none;
   }
-  .fld textarea{min-height:96px;resize:vertical;}
+  .fld textarea{min-height:72px;resize:vertical;}
   .fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--gold);}
   /* dropdown pickers (Genre / Channel / Quality) */
   .dd{position:relative;}
   .dd-field{
     width:100%;background:var(--input);border:1px solid var(--line);border-radius:10px;
-    padding:9px 11px;min-height:42px;display:flex;align-items:center;gap:8px;text-align:left;
+    padding:8px 10px;min-height:44px;display:flex;align-items:center;gap:8px;text-align:left;
   }
   .dd-field:focus{border-color:var(--gold);outline:none;}
   .dd-val{flex:1;font-weight:600;word-break:break-word;}
@@ -193,8 +196,8 @@
   .qrow .dd:last-child .dd-panel{left:auto;right:0;}
 
   .fposter{display:flex;gap:10px;align-items:center;}
-  .fposter .poster{width:74px;height:98px;font-size:11px;}
-  .fposter .poster .pe{font-size:24px;}
+  .fposter .poster{width:60px;height:80px;font-size:10px;}
+  .fposter .poster .pe{font-size:20px;}
   .hint{font-size:12px;color:var(--faint);}
 
   /* search */
@@ -380,21 +383,23 @@
             </div>
           </div>
         </div>
-        <div class="fld">
-          <label for="fDuration">Duration</label>
-          <input id="fDuration" type="text" placeholder="e.g. 10 hrs" />
-        </div>
-        <div class="fld">
-          <label for="fDrive">Drive</label>
-          <input id="fDrive" type="text" placeholder="e.g. 1 TB" />
+        <div class="form-row">
+          <div class="fld">
+            <label for="fDuration">Duration</label>
+            <input id="fDuration" type="text" placeholder="e.g. 10 hrs" />
+          </div>
+          <div class="fld">
+            <label for="fDrive">Drive</label>
+            <input id="fDrive" type="text" placeholder="e.g. 1 TB" />
+          </div>
         </div>
         <div class="fld">
           <label>Poster</label>
           <div class="fposter">
             <div class="poster" id="fPoster" role="button" aria-label="Choose poster photo"></div>
             <div>
-              <button type="button" class="btn" id="btnPickPoster" style="min-width:130px;">📷 Choose Photo</button>
-              <p class="hint">Tap to pick a poster from your device.</p>
+              <button type="button" class="btn" id="btnPickPoster">📷 Choose Photo</button>
+              <p class="hint" style="margin:4px 0 0;">Tap to pick a poster.</p>
             </div>
           </div>
         </div>
