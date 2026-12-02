@@ -406,6 +406,21 @@
   .modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:20px;}
   .modal.open{display:flex;}
   .mbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;max-width:340px;width:100%;}
+  /* TMDB settings box + online results */
+  .tmdb-box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;}
+  .tmdb-box .fld input{width:100%;background:var(--input);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;outline:none;}
+  .tmdb-box .fld input:focus{border-color:var(--gold);}
+  .poster-actions{display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
+  .tmdb-mbox{max-width:420px;max-height:84vh;overflow-y:auto;}
+  .tmdb-list{display:flex;flex-direction:column;gap:8px;}
+  .tmdb-item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:64px;cursor:pointer;color:var(--text);font:inherit;}
+  .tmdb-item:active{transform:scale(.99);}
+  .tmdb-thumb{width:46px;height:69px;flex:none;border-radius:6px;object-fit:cover;background:var(--input);border:1px solid var(--line);}
+  .tmdb-thumb.ph{display:flex;align-items:center;justify-content:center;font-size:20px;}
+  .tmdb-meta{flex:1;min-width:0;}
+  .tmdb-title{font-weight:700;font-size:14px;line-height:1.25;display:block;word-break:break-word;}
+  .tmdb-sub{font-size:12px;color:var(--muted);margin-top:2px;font-weight:600;display:block;}
+  .tmdb-loading{padding:18px 8px;text-align:center;color:var(--muted);font-weight:600;}
   .mbox p{margin:0 0 14px;font-weight:600;}
   .toast{
     position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);z-index:70;
@@ -631,10 +646,11 @@
         <div class="fld">
           <label>Poster</label>
           <div class="fposter">
-            <div class="poster" id="fPoster" role="button" aria-label="Choose poster photo"></div>
-            <div>
+            <div class="poster" id="fPoster" role="button" aria-label="Search poster online"></div>
+            <div class="poster-actions">
+              <button type="button" class="btn" id="btnTmdbSearch">🔍 Search Online</button>
               <button type="button" class="btn" id="btnPickPoster">📷 Choose Photo</button>
-              <p class="hint" style="margin:4px 0 0;">Tap to pick a poster.</p>
+              <p class="hint" style="margin:2px 0 0;">Tap poster to search online.</p>
             </div>
           </div>
         </div>
@@ -669,6 +685,18 @@
           <span class="tr"></span>
         </label>
       </div>
+      <h2 class="sec">TMDB — Online Posters &amp; Details</h2>
+      <div class="tmdb-box">
+        <div class="fld">
+          <label for="tmdbKeyInput">TMDB API Key</label>
+          <input id="tmdbKeyInput" type="text" placeholder="Paste your TMDB API key" autocomplete="off" spellcheck="false" />
+        </div>
+        <p class="hint" style="margin:6px 2px 0;">Free key from themoviedb.org — needed for online poster &amp; detail search. Saved on this device only.</p>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:10px;">
+          <button type="button" class="btn primary" id="btnSaveTmdbKey" style="flex:none;min-width:110px;">Save Key</button>
+          <span class="hint" id="tmdbKeyStatus" style="margin:0;"></span>
+        </div>
+      </div>
       <button class="setbtn" id="btnBackup">⬇️ Backup — Export JSON File</button>
       <button class="setbtn" id="btnRestore">⬆️ Restore — Import JSON File</button>
       <button class="setbtn" id="btnPdf">📄 Export as PDF</button>
@@ -693,7 +721,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">3.2</span>
+        <span class="sv">3.3</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -739,6 +767,16 @@
       <div class="btnrow" style="margin-top:0;">
         <button class="btn danger" id="btnConfirmYes">Delete</button>
         <button class="btn" id="btnConfirmNo">Cancel</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal" id="tmdbModal">
+    <div class="mbox tmdb-mbox">
+      <p style="font-size:16px;font-weight:800;margin:0 0 4px;">Search TMDB</p>
+      <p class="hint" id="tmdbQueryLabel" style="margin:0 0 10px;"></p>
+      <div id="tmdbResults" class="tmdb-list"></div>
+      <div class="btnrow" style="margin-top:12px;">
+        <button class="btn" id="btnTmdbClose">Cancel</button>
       </div>
     </div>
   </div>
@@ -1682,7 +1720,10 @@
     document.getElementById("btnFormDelete").style.display = t ? "" : "none";
   }
   document.getElementById("fPoster").addEventListener("click", function(){
-    posterTarget = "form"; document.getElementById("posterFile").click();
+    startTmdbSearch();
+  });
+  document.getElementById("btnTmdbSearch").addEventListener("click", function(){
+    startTmdbSearch();
   });
   document.getElementById("btnPickPoster").addEventListener("click", function(){
     posterTarget = "form"; document.getElementById("posterFile").click();
@@ -1780,6 +1821,195 @@
     img.onerror = function(){ URL.revokeObjectURL(url); toast("Could not read that photo."); };
     img.src = url;
   });
+
+  /* ---------- TMDB online poster & details ----------
+     The key is HIS free TMDB (The Movie Database) key, pasted in Settings.
+     It lives under its OWN localStorage key — never in the titles data —
+     so Backup/Restore never carries it, exactly like the app lock. It is
+     sent only to api.themoviedb.org / image.tmdb.org. No key is in the code. */
+  var TMDB_KKEY = "titlevault-tmdb-key";
+  var TMDB_GENRE_MAP = { "Science Fiction":"Sci-Fi" };
+  function getTmdbKey(){
+    try{ return (localStorage.getItem(TMDB_KKEY) || "").trim(); }catch(e){ return ""; }
+  }
+  function syncTmdbKeyUI(){
+    var k = getTmdbKey();
+    var inp = document.getElementById("tmdbKeyInput");
+    if(inp && inp.value !== k) inp.value = k;
+    var st = document.getElementById("tmdbKeyStatus");
+    if(st) st.textContent = k ? "Key saved ✓" : "No key saved yet.";
+  }
+  document.getElementById("btnSaveTmdbKey").addEventListener("click", function(){
+    var v = document.getElementById("tmdbKeyInput").value.trim();
+    try{
+      if(v) localStorage.setItem(TMDB_KKEY, v);
+      else localStorage.removeItem(TMDB_KKEY);
+    }catch(e){}
+    syncTmdbKeyUI();
+    toast(v ? "TMDB key saved ✓" : "TMDB key removed.");
+  });
+  syncTmdbKeyUI();
+
+  /* Clean a typed title into a TMDB query: drop a 4-digit year and season
+     markers, so "Money Heist 2018 S01" searches as "Money Heist". */
+  function cleanTmdbQuery(raw){
+    var q = String(raw == null ? "" : raw).trim();
+    q = q.replace(/\(\s*(?:19|20)\d{2}\s*\)/g, " ");
+    q = q.replace(/\bS\d{1,2}(?:E\d{1,2})?\b/gi, " ");
+    q = q.replace(/\bSeason\s*\d+\b/gi, " ");
+    q = q.replace(/\b(?:19|20)\d{2}\b/g, " ");
+    q = q.replace(/\s+/g, " ").replace(/[\s\-–—:]$/g, "").trim();
+    return q || String(raw == null ? "" : raw).trim();
+  }
+  function tmdbFetch(url){
+    return fetch(url).then(function(r){
+      if(!r.ok) throw new Error("tmdb " + r.status);
+      return r.json();
+    });
+  }
+  function openTmdbModal(q){
+    document.getElementById("tmdbQueryLabel").textContent = q ? ("Results for \u201C" + q + "\u201D — tap one to use it.") : "";
+    document.getElementById("tmdbResults").innerHTML = '<div class="tmdb-loading">Searching TMDB…</div>';
+    document.getElementById("tmdbModal").classList.add("open");
+  }
+  function closeTmdbModal(){
+    document.getElementById("tmdbModal").classList.remove("open");
+  }
+  document.getElementById("btnTmdbClose").addEventListener("click", closeTmdbModal);
+  document.getElementById("tmdbModal").addEventListener("click", function(e){
+    if(e.target === this) closeTmdbModal();
+  });
+
+  function startTmdbSearch(){
+    var nameEl = document.getElementById("fName");
+    var raw = nameEl.value.trim();
+    if(!raw){ toast("Please enter a name first."); nameEl.focus(); return; }
+    var key = getTmdbKey();
+    if(!key){ toast("Add your free TMDB key in Settings to search online."); return; }
+    var q = cleanTmdbQuery(raw);
+    openTmdbModal(q);
+    var url = "https://api.themoviedb.org/3/search/multi?api_key=" + encodeURIComponent(key)
+      + "&query=" + encodeURIComponent(q) + "&page=1";
+    tmdbFetch(url).then(function(data){
+      var res = (data && data.results ? data.results : []).filter(function(x){
+        return x && (x.media_type === "movie" || x.media_type === "tv");
+      }).slice(0, 5);
+      if(!res.length){ closeTmdbModal(); toast("No poster found for this name."); return; }
+      renderTmdbResults(res, key);
+    }).catch(function(){
+      closeTmdbModal();
+      toast("Could not fetch — check your internet and key.");
+    });
+  }
+  function renderTmdbResults(res, key){
+    var box = document.getElementById("tmdbResults");
+    box.innerHTML = "";
+    res.forEach(function(item){
+      var title = item.title || item.name || "Untitled";
+      var date = item.release_date || item.first_air_date || "";
+      var year = date ? String(date).slice(0, 4) : "";
+      var kind = item.media_type === "tv" ? "TV Show" : "Movie";
+      var sub = [year, kind].filter(function(x){ return !!x; }).join(" · ");
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tmdb-item";
+      var thumb = item.poster_path
+        ? '<img class="tmdb-thumb" src="https://image.tmdb.org/t/p/w92' + esc(item.poster_path) + '" alt="" />'
+        : '<span class="tmdb-thumb ph">🎬</span>';
+      btn.innerHTML = thumb + '<span class="tmdb-meta"><span class="tmdb-title">' + esc(title)
+        + '</span><span class="tmdb-sub">' + esc(sub) + '</span></span>';
+      btn.addEventListener("click", function(){ pickTmdbResult(item, key); });
+      box.appendChild(btn);
+    });
+  }
+  /* Download a TMDB poster and shrink it exactly like the photo-upload
+     flow (max 480px, JPEG 0.82) so it stores as a small base64 string. */
+  function tmdbPosterToData(posterPath, done){
+    if(!posterPath){ done(null); return; }
+    var finished = false;
+    function finish(v){ if(!finished){ finished = true; done(v); } }
+    var img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = function(){
+      try{
+        var max = 480, w = img.width, h = img.height;
+        var scale = Math.min(1, max / Math.max(w, h));
+        var cv = document.createElement("canvas");
+        cv.width = Math.round(w * scale); cv.height = Math.round(h * scale);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        finish(cv.toDataURL("image/jpeg", 0.82));
+      }catch(e){ finish(null); }
+    };
+    img.onerror = function(){ finish(null); };
+    img.src = "https://image.tmdb.org/t/p/w500" + posterPath;
+  }
+  function tmdbDurationText(mins){
+    var m = parseInt(mins, 10);
+    if(isNaN(m) || m <= 0) return "";
+    var h = Math.floor(m / 60), mm = m % 60;
+    return h + ":" + (mm < 10 ? "0" : "") + mm + " Hrs";
+  }
+  var tmdbBusy = false;
+  function pickTmdbResult(item, key){
+    if(tmdbBusy) return;
+    tmdbBusy = true;
+    document.getElementById("tmdbResults").innerHTML = '<div class="tmdb-loading">Fetching details…</div>';
+    var type = item.media_type === "tv" ? "tv" : "movie";
+    /* Snapshot which fields are empty BEFORE filling — a field he already
+       typed in is never overwritten (the poster is the one exception). */
+    var storyEmpty = !document.getElementById("fStory").value.trim();
+    var genreEmpty = !genreValue();
+    var ratingEmpty = !document.getElementById("fRating").value.trim();
+    var durationEmpty = !document.getElementById("fDuration").value.trim();
+    var channelEmpty = !channelValue();
+    tmdbFetch("https://api.themoviedb.org/3/" + type + "/" + item.id + "?api_key=" + encodeURIComponent(key))
+    .then(function(d){
+      if(storyEmpty && d.overview) document.getElementById("fStory").value = d.overview;
+      if(genreEmpty && d.genres && d.genres.length){
+        var names = d.genres.map(function(g){ return TMDB_GENRE_MAP[g.name] || g.name; });
+        setGenreFromString(names.join(", "));
+      }
+      if(ratingEmpty && d.vote_average){
+        document.getElementById("fRating").value = Number(d.vote_average).toFixed(1) + "/10";
+      }
+      if(durationEmpty){
+        var rt = d.runtime || (d.episode_run_time && d.episode_run_time.length ? d.episode_run_time[0] : null);
+        var dt = tmdbDurationText(rt);
+        if(dt) document.getElementById("fDuration").value = dt;
+      }
+      function finishWithPoster(){
+        tmdbPosterToData(item.poster_path || d.poster_path, function(data){
+          tmdbBusy = false;
+          closeTmdbModal();
+          if(data){
+            formPoster = data;
+            document.getElementById("fPoster").innerHTML = '<img src="' + data + '" alt="Poster preview" />';
+            toast("Poster & details filled from TMDB ✓");
+          }else{
+            toast("Details filled from TMDB ✓");
+          }
+        });
+      }
+      if(channelEmpty){
+        /* Best effort only: any provider error leaves Channel untouched. */
+        tmdbFetch("https://api.themoviedb.org/3/" + type + "/" + item.id + "/watch/providers?api_key=" + encodeURIComponent(key))
+        .then(function(p){
+          try{
+            var pk = p && p.results && p.results.PK;
+            var flat = pk && pk.flatrate && pk.flatrate.length ? pk.flatrate[0] : null;
+            if(flat && flat.provider_name && !channelValue()) setChannelFromString(flat.provider_name);
+          }catch(e){}
+          finishWithPoster();
+        }).catch(function(){ finishWithPoster(); });
+      }else{
+        finishWithPoster();
+      }
+    }).catch(function(){
+      tmdbBusy = false;
+      closeTmdbModal();
+      toast("Could not fetch — check your internet and key.");
+    });
+  }
 
   /* ---------- search ---------- */
   var sInput = document.getElementById("searchInput");
