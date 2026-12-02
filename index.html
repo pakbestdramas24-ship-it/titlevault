@@ -147,6 +147,42 @@
   #allTable .lrow .tname{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;}
   /* Category page: slim table header bar, like the form cells (~32px) */
   #listTable .lrow.lhead{min-height:32px;padding:5px 10px;font-size:12px;align-items:center;}
+  /* bulk select (long-press): tick circle on each row, shown only while
+     selection mode is on; the row shifts right to make room for it.
+     Rows never select text or show the touch callout while held. */
+  .lrow{position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  .tick{
+    position:absolute;left:9px;top:50%;transform:translateY(-50%);z-index:2;
+    width:20px;height:20px;border-radius:50%;border:2px solid var(--faint);
+    display:none;align-items:center;justify-content:center;
+    font-size:12px;font-weight:800;line-height:1;color:#fff;background:var(--card);
+  }
+  .ltable.selecting .tick{display:flex;}
+  #listTable.selecting .lrow, #allTable.selecting .lrow{padding-left:38px;}
+  .lrow.sel-on{background:var(--card2);}
+  .lrow.sel-on .tick{background:var(--red);border-color:var(--red);}
+  /* selection bar: floats above the bottom edge, only while rows are ticked */
+  .selbar{
+    position:fixed;left:50%;transform:translateX(-50%);z-index:46;
+    bottom:calc(14px + env(safe-area-inset-bottom));
+    width:min(536px, calc(100vw - 24px));
+    display:flex;align-items:center;gap:10px;
+    background:var(--card2);border:1px solid var(--line);border-radius:12px;
+    box-shadow:var(--shadow);padding:8px 12px;
+  }
+  .selbar[hidden]{display:none;}
+  .sel-count{font-weight:800;font-size:14px;flex:1;}
+  .sel-del{
+    width:40px;height:40px;min-height:40px;border-radius:10px;flex:none;
+    border:1px solid var(--red);background:transparent;color:var(--red);
+    font-size:18px;display:flex;align-items:center;justify-content:center;padding:0;
+  }
+  .sel-x{
+    width:40px;height:40px;min-height:40px;border-radius:10px;flex:none;
+    border:1px solid var(--line);background:var(--card);color:var(--text);
+    font-size:15px;display:flex;align-items:center;justify-content:center;padding:0;
+  }
+  .sel-del:active,.sel-x:active{transform:scale(.95);}
   .empty{padding:26px 12px;text-align:center;color:var(--muted);}
 
   /* detail */
@@ -704,6 +740,11 @@
       </div>
     </div>
   </div>
+  <div class="selbar" id="selBar" hidden>
+    <span class="sel-count" id="selCount">0 selected</span>
+    <button class="sel-del" id="selDelete" aria-label="Delete selected titles">🗑</button>
+    <button class="sel-x" id="selCancel" aria-label="Cancel selection">✕</button>
+  </div>
   <div class="toast" id="toast"></div>
 
   <!-- LOCK SCREEN -->
@@ -872,6 +913,7 @@
   /* Tapping the dimmed backdrop closes the sheet, like Cancel / phone back. */
   scrim.addEventListener("click", function(){ if(cur.view==="form") history.back(); });
   function go(state, replace){
+    if(sel.active && state.view!=="list" && state.view!=="all") exitSelect();
     cur = state;
     if(state.view==="dashboard") renderDashboard();
     if(state.view==="list") renderList(state.cat);
@@ -890,6 +932,7 @@
     if(state.view==="search"){ setTimeout(function(){ document.getElementById("searchInput").focus(); },60); }
   }
   window.addEventListener("popstate", function(e){
+    if(sel.active) exitSelect();
     var s = e.state || {view:"dashboard"};
     cur = {view:s.view, cat:s.cat, id:s.id};
     if(cur.view==="dashboard") renderDashboard();
@@ -954,6 +997,7 @@
     return '<option value="'+esc(c)+'">'+esc(c)+'</option>';
   }).join("");
   catFilter.addEventListener("change", function(){
+    exitSelect();
     var c = this.value || null;
     cur = { view:"list", cat:c };
     renderList(c);
@@ -986,6 +1030,7 @@
     secFilter.value = secFilterVal;
   }
   secFilter.addEventListener("change", function(){
+    exitSelect();
     secFilterVal = this.value || "";
     renderList(cur.cat);
   });
@@ -1007,11 +1052,7 @@
       html += '<div class="lrow" data-id="'+t.id+'" role="button" tabindex="0"><span class="tname">'+esc(t.name)+'</span><span class="cell">'+esc(t.genre||"—")+'</span><span class="cell r">'+esc(t.rating||"—")+'</span><span class="cell gbs">'+esc(fmtGB(titleMB(t)))+'</span></div>';
     });
     lt.innerHTML = html;
-    lt.querySelectorAll(".lrow[data-id]").forEach(function(r){
-      function open(){ go({view:"detail", id:r.getAttribute("data-id"), cat:cat}); }
-      r.addEventListener("click", open);
-      r.addEventListener("keydown", function(e){ if(e.key==="Enter") open(); });
-    });
+    bindListRows(lt, function(id){ go({view:"detail", id:id, cat:cat}); });
   }
 
   /* ---------- Dashboard / Category sheet tabs ---------- */
@@ -1048,12 +1089,96 @@
       html += '<div class="lrow" data-id="'+t.id+'" role="button" tabindex="0"><span class="tname">'+esc(t.name)+'</span><span class="cell">'+esc(t.genre||"—")+'</span><span class="cell r">'+esc(t.rating||"—")+'</span><span class="cell gbs">'+esc(fmtGB(titleMB(t)))+'</span></div>';
     });
     lt.innerHTML = html;
-    lt.querySelectorAll(".lrow[data-id]").forEach(function(r){
-      function open(){ go({view:"detail", id:r.getAttribute("data-id")}); }
-      r.addEventListener("click", open);
-      r.addEventListener("keydown", function(e){ if(e.key==="Enter") open(); });
-    });
+    bindListRows(lt, function(id){ go({view:"detail", id:id}); });
   }
+
+  /* ---------- bulk select / delete (long-press) ----------
+     Holding a title row (~0.5s) in the Category list or the To Download
+     list enters selection mode: that row gets a tick and the selection
+     bar (count + Delete + Cancel) appears. In selection mode a tap
+     toggles a row's tick instead of opening the Detail page. A plain
+     short tap still opens Detail; moving/scrolling cancels the hold,
+     so a scroll never starts a selection. */
+  var sel = { active:false, ids:{} };
+  var selBar = document.getElementById("selBar");
+  var selCountEl = document.getElementById("selCount");
+  function selCountN(){ return Object.keys(sel.ids).length; }
+  function applySelUI(){
+    document.querySelectorAll(".ltable").forEach(function(tb){
+      tb.classList.toggle("selecting", sel.active);
+    });
+    document.querySelectorAll(".lrow[data-id]").forEach(function(r){
+      var on = !!sel.ids[r.getAttribute("data-id")];
+      r.classList.toggle("sel-on", on);
+      var tk = r.querySelector(".tick");
+      if(tk) tk.textContent = on ? "✓" : "";
+    });
+    var n = selCountN();
+    selBar.hidden = !(sel.active && n > 0);
+    selCountEl.textContent = n + " selected";
+    if(cur.view === "list") fab.style.display = sel.active ? "none" : "flex";
+  }
+  function enterSelect(id){
+    sel.active = true; sel.ids = {}; sel.ids[id] = 1;
+    applySelUI();
+  }
+  function exitSelect(){
+    sel.active = false; sel.ids = {};
+    applySelUI();
+  }
+  function toggleSel(id){
+    if(sel.ids[id]) delete sel.ids[id]; else sel.ids[id] = 1;
+    if(!selCountN()){ exitSelect(); return; }
+    applySelUI();
+  }
+  function bindListRows(container, openFn){
+    container.querySelectorAll(".lrow[data-id]").forEach(function(r){
+      var tick = document.createElement("span");
+      tick.className = "tick"; tick.setAttribute("aria-hidden", "true");
+      r.insertBefore(tick, r.firstChild);
+      var id = r.getAttribute("data-id");
+      var lpTimer = null, lpFired = false, sx = 0, sy = 0;
+      function clearLP(){ if(lpTimer){ clearTimeout(lpTimer); lpTimer = null; } }
+      r.addEventListener("pointerdown", function(e){
+        if(sel.active || e.button) return;
+        lpFired = false; sx = e.clientX; sy = e.clientY;
+        clearLP();
+        lpTimer = setTimeout(function(){
+          lpTimer = null; lpFired = true;
+          enterSelect(id);
+          if(navigator.vibrate){ try{ navigator.vibrate(15); }catch(err){} }
+        }, 500);
+      });
+      r.addEventListener("pointermove", function(e){
+        if(lpTimer && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) clearLP();
+      });
+      r.addEventListener("pointerup", clearLP);
+      r.addEventListener("pointercancel", clearLP);
+      r.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+      r.addEventListener("click", function(){
+        if(lpFired){ lpFired = false; return; }
+        if(sel.active){ toggleSel(id); return; }
+        openFn(id);
+      });
+      r.addEventListener("keydown", function(e){
+        if(e.key === "Enter"){ if(sel.active) toggleSel(id); else openFn(id); }
+      });
+    });
+    applySelUI();
+  }
+  document.getElementById("selCancel").addEventListener("click", exitSelect);
+  document.getElementById("selDelete").addEventListener("click", function(){
+    var n = selCountN();
+    if(!n) return;
+    confirmBox("Delete " + n + (n === 1 ? " title" : " titles") + "? This cannot be undone.", function(){
+      titles = titles.filter(function(t){ return !sel.ids[t.id]; });
+      save(titles);
+      exitSelect();
+      toast("Deleted " + n + (n === 1 ? " title." : " titles."));
+      if(cur.view === "list") renderList(cur.cat);
+      else if(cur.view === "all") renderAllList();
+    });
+  });
 
   /* ---------- rejected ---------- */
   function renderRejected(){
