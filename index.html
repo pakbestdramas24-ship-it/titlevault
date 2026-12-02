@@ -164,23 +164,23 @@
   .fab:active{transform:scale(.95);}
 
   /* form */
-  .form{display:flex;flex-direction:column;gap:6px;}
+  .form{display:flex;flex-direction:column;gap:5px;}
   #view-form h1.page{margin:2px 2px 2px;}
-  #view-form .btnrow .btn{min-height:40px;padding:6px 10px;font-size:14px;}
+  #view-form .btnrow .btn{min-height:38px;padding:5px 10px;font-size:14px;}
   #view-form .fposter .btn{min-height:36px;padding:5px 10px;font-size:13px;flex:none;}
-  /* compact entry form: tight labels, ~40px fields, short story box */
-  #view-form .fld label{margin:0 2px 2px;}
-  #view-form .fld input,#view-form .fld select,#view-form .dd-field{min-height:40px;padding:6px 10px;}
-  #view-form .fld textarea{min-height:56px;padding:6px 10px;}
-  #view-form .qrow .dd-field{min-height:38px;padding:5px 8px;}
+  /* compact entry form: tight labels, ~36px fields, short story box */
+  #view-form .fld label{margin:0 2px 1px;font-size:12px;}
+  #view-form .fld input,#view-form .fld select,#view-form .dd-field{min-height:36px;padding:4px 9px;font-size:14px;}
+  #view-form .fld textarea{min-height:48px;padding:5px 9px;font-size:14px;}
+  #view-form .qrow .dd-field{min-height:34px;padding:3px 7px;}
   #view-form .fposter{gap:8px;}
   #view-form .hint{margin-top:2px;font-size:11px;}
-  /* poster size cell (MBs) in the form's poster row */
-  .mbs-cell{margin-left:auto;flex:none;border:1px solid var(--line);border-radius:8px;background:var(--input);padding:4px 8px;text-align:center;min-width:62px;}
-  .mbs-cell .mbs-l{display:block;font-size:10px;font-weight:800;color:var(--muted);letter-spacing:.4px;line-height:1.2;}
-  .mbs-cell .mbs-v{display:block;font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.25;}
+  /* MBs size input in the form's poster row (typed file size in MB) */
+  .mbs-cell{margin-left:auto;flex:none;text-align:center;}
+  .mbs-cell .mbs-l{display:block;font-size:10px;font-weight:800;color:var(--muted);letter-spacing:.4px;line-height:1.2;margin:0 0 2px;}
+  #view-form .mbs-cell input{width:74px;min-height:36px;padding:4px 6px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;}
   /* two fields side by side in one row */
-  .form-row{display:flex;gap:6px;align-items:flex-start;}
+  .form-row{display:flex;gap:5px;align-items:flex-start;}
   .form-row .fld{flex:1;min-width:0;}
   .form-row .fld.wide{flex:1.55;}
   .form-row .fld select{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -220,6 +220,14 @@
     font-size:12px;font-weight:800;line-height:1;
   }
   .ch-badge[hidden]{display:none;}
+  /* channel brand logo slot: real logo on a white chip, letter badge behind it as fallback */
+  .ch-slot{
+    position:relative;flex:none;width:22px;height:22px;border-radius:6px;overflow:hidden;
+    background:#fff;display:inline-flex;align-items:center;justify-content:center;
+  }
+  .ch-slot[hidden]{display:none;}
+  .ch-slot .ch-badge{position:absolute;inset:0;width:auto;height:auto;border-radius:0;}
+  .ch-slot .ch-img{position:relative;z-index:1;width:16px;height:16px;object-fit:contain;display:block;}
   .dd-opt .ck{flex:none;color:var(--gold);font-weight:800;visibility:hidden;}
   .dd-opt.selected{background:var(--card2);}
   .dd-opt.selected .ck{visibility:visible;}
@@ -240,7 +248,7 @@
   .dd-other input:focus{border-color:var(--gold);}
   .dd-none{padding:10px;color:var(--muted);font-size:13px;text-align:center;}
   /* quality: three compact dropdowns in one row */
-  .qrow{display:flex;gap:6px;}
+  .qrow{display:flex;gap:5px;}
   .qrow .dd{flex:1;min-width:0;}
   .qrow .dd-field{padding:8px;min-height:40px;gap:4px;}
   .qrow .dd-val{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -420,7 +428,7 @@
           <div class="fld">
             <label>Channel</label>
             <div class="dd" id="ddChannel">
-              <button type="button" class="dd-field" id="channelField" aria-haspopup="listbox" aria-expanded="false"><span class="ch-badge" id="channelBadge" hidden></span><span class="dd-val ph" id="channelVal">Select channel</span><span class="dd-caret">▾</span></button>
+              <button type="button" class="dd-field" id="channelField" aria-haspopup="listbox" aria-expanded="false"><span class="ch-slot" id="channelSlot" hidden><img class="ch-img" id="channelImg" alt="" style="display:none" /><span class="ch-badge" id="channelBadge" hidden></span></span><span class="dd-val ph" id="channelVal">Select channel</span><span class="dd-caret">▾</span></button>
               <div class="dd-panel" id="channelPanel" hidden>
                 <div class="dd-search"><input id="channelSearch" type="search" placeholder="Search channels…" /></div>
                 <div id="channelList"></div>
@@ -473,8 +481,8 @@
             <input id="fDuration" type="text" placeholder="e.g. 10 hrs" />
           </div>
           <div class="fld">
-            <label for="fDrive">Drive</label>
-            <input id="fDrive" type="text" placeholder="e.g. 1 TB" />
+            <label for="fDrive">Location</label>
+            <input id="fDrive" type="text" placeholder="e.g. Drive 1" />
           </div>
         </div>
         <div class="fld">
@@ -485,7 +493,7 @@
               <button type="button" class="btn" id="btnPickPoster">📷 Choose Photo</button>
               <p class="hint" style="margin:4px 0 0;">Tap to pick a poster.</p>
             </div>
-            <div class="mbs-cell"><span class="mbs-l">MBs</span><span class="mbs-v" id="fPosterMB">—</span></div>
+            <div class="mbs-cell"><label class="mbs-l" for="fMBs">MBs</label><input id="fMBs" type="text" inputmode="decimal" placeholder="0" aria-label="Size in MB" /></div>
           </div>
         </div>
         <div class="fld">
@@ -589,7 +597,7 @@
   function seed(){
     return [{ id:"seed-money-heist", name:"Money Heist 2018 S01", category:"English Seasons",
       genre:"Crime, Thriller", rating:"9.2/10", channel:"Netflix", quality:"Webdl mp4",
-      duration:"10 hrs", drive:"1 TB", story:"", poster:"", rejected:false }];
+      duration:"10 hrs", drive:"1 TB", mbs:null, story:"", poster:"", rejected:false }];
   }
   function load(){
     try{
@@ -669,35 +677,29 @@
 
   /* ---------- dashboard ---------- */
   function count(cat){ return titles.filter(function(t){ return t.category===cat && !t.rejected; }).length; }
-  /* Parse a title's Drive text into whole GB: TB x1024, GB x1, MB /1024
-     (rounded); empty or unparseable counts as 0. */
-  function driveGB(t){
-    var d = String(t.drive||"").trim();
-    if(!d) return 0;
-    var m = d.match(/([\d.,]+)\s*(TB|GB|MB)?/i);
-    if(!m) return 0;
-    var v = parseFloat(m[1].replace(/,/g,""));
-    if(isNaN(v)) return 0;
-    var u = (m[2]||"GB").toUpperCase();
-    if(u==="TB") return Math.round(v*1024);
-    if(u==="MB") return Math.round(v/1024);
-    return Math.round(v);
-  }
-  function catGB(cat){
+  /* Dashboard GBs come from the titles' typed MBs values: sum of MBs in the
+     category / 1024, shown with up to 1 decimal (trailing .0 trimmed). */
+  function titleMB(t){ var v = parseFloat(t.mbs); return isNaN(v) ? 0 : v; }
+  function catMB(cat){
     var n = 0;
-    titles.forEach(function(t){ if(t.category===cat && !t.rejected) n += driveGB(t); });
+    titles.forEach(function(t){ if(t.category===cat && !t.rejected) n += titleMB(t); });
     return n;
   }
-  function fmtGB(n){ return n===0 ? "0" : n.toLocaleString("en-US") + " GB"; }
+  function fmtGB(mb){
+    if(!mb) return "0";
+    var gb = Math.round(mb / 1024 * 10) / 10;
+    if(!gb) return "0";
+    return (gb % 1 === 0 ? gb.toLocaleString("en-US") : gb.toFixed(1)) + " GB";
+  }
   function renderDashboard(){
     var html = '<div class="drow dhead"><span class="nm">Detail</span><span class="qty">Quantity</span><span class="gbs">GBs</span></div>';
-    var total = 0, totalGB = 0;
+    var total = 0, totalMB = 0;
     CATS.forEach(function(c){
       var n = count(c); total += n;
-      var gb = catGB(c); totalGB += gb;
-      html += '<div class="drow" data-cat="'+esc(c)+'" role="button" tabindex="0"><span class="nm">'+esc(c)+'</span><span class="qty">'+n+'</span><span class="gbs">'+fmtGB(gb)+'</span><span class="chev">›</span></div>';
+      var mb = catMB(c); totalMB += mb;
+      html += '<div class="drow" data-cat="'+esc(c)+'" role="button" tabindex="0"><span class="nm">'+esc(c)+'</span><span class="qty">'+n+'</span><span class="gbs">'+fmtGB(mb)+'</span><span class="chev">›</span></div>';
     });
-    html += '<div class="drow total"><span class="nm">Total</span><span class="qty">'+total+'</span><span class="gbs">'+fmtGB(totalGB)+'</span></div>';
+    html += '<div class="drow total"><span class="nm">Total</span><span class="qty">'+total+'</span><span class="gbs">'+fmtGB(totalMB)+'</span></div>';
     var dt = document.getElementById("dashTable");
     dt.innerHTML = html;
     dt.querySelectorAll(".drow[data-cat]").forEach(function(r){
@@ -717,10 +719,10 @@
     items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
     var lt = document.getElementById("listTable");
     if(!items.length){
-      lt.innerHTML = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Drive</span></div><div class="empty">No titles yet.</div>';
+      lt.innerHTML = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Location</span></div><div class="empty">No titles yet.</div>';
       return;
     }
-    var html = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Drive</span></div>';
+    var html = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Location</span></div>';
     items.forEach(function(t){
       html += '<div class="lrow" data-id="'+t.id+'" role="button" tabindex="0"><span class="tname">'+esc(t.name)+'</span><span class="cell">'+esc(t.genre||"—")+'</span><span class="cell r">'+esc(t.rating||"—")+'</span><span class="cell">'+esc(t.drive||"—")+'</span></div>';
     });
@@ -738,10 +740,10 @@
     items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
     var lt = document.getElementById("allTable");
     if(!items.length){
-      lt.innerHTML = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Drive</span></div><div class="empty">No titles yet.</div>';
+      lt.innerHTML = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Location</span></div><div class="empty">No titles yet.</div>';
       return;
     }
-    var html = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Drive</span></div>';
+    var html = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span>Location</span></div>';
     items.forEach(function(t){
       html += '<div class="lrow" data-id="'+t.id+'" role="button" tabindex="0"><span class="tname">'+esc(t.name)+'<span class="tsub">'+esc(t.category)+'</span></span><span class="cell">'+esc(t.genre||"—")+'</span><span class="cell r">'+esc(t.rating||"—")+'</span><span class="cell">'+esc(t.drive||"—")+'</span></div>';
     });
@@ -773,6 +775,12 @@
     if(t && t.poster && /^data:image\/(jpeg|png|webp|gif);base64,/.test(t.poster)) return '<img src="'+esc(t.poster)+'" alt="Poster of '+esc(t.name)+'" />';
     return '<span class="pe">🎬</span><span>Movie Poster</span>';
   }
+  /* Typed size shown with an " MB" suffix, e.g. "2048 MB"; empty when unset. */
+  function fmtMBs(t){
+    var v = parseFloat(t && t.mbs);
+    if(isNaN(v)) return "";
+    return (v % 1 === 0 ? String(Math.round(v)) : String(v)) + " MB";
+  }
   function renderDetail(id){
     var t = byId(id);
     if(!t){ go({view:"dashboard"}, true); return; }
@@ -782,7 +790,7 @@
     var rows = [
       ["Genre", t.genre], ["Channel", t.channel], ["Quality", t.quality],
       ["Rating", t.rating, true], ["Duration", t.duration],
-      ["Category", t.category], ["Drive", t.drive]
+      ["Category", t.category], ["Location", t.drive], ["MBs", fmtMBs(t)]
     ];
     document.getElementById("dFields").innerHTML = rows.map(function(r){
       return '<div class="frow"><span class="fl">'+r[0]+'</span><span class="fv'+(r[2]?' gold':'')+'">'+esc(r[1]||"—")+'</span></div>';
@@ -909,17 +917,48 @@
   function chBadgeStyle(name){
     return 'background:' + chColor(name) + ';color:' + (name === "Viu" ? "#221100" : "#fff");
   }
+  /* Real brand logos (Simple Icons CDN) for the main streaming brands.
+     A channel not listed here, or whose logo fails to load, falls back to
+     its letter badge. */
+  var CH_LOGOS = {
+    "Netflix":"netflix", "Amazon Prime Video":"primevideo", "Disney+":"disneyplus",
+    "Disney+ Hotstar":"hotstar", "HBO Max":"hbomax", "Apple TV+":"appletvplus",
+    "Hulu":"hulu", "Paramount+":"paramountplus", "Peacock":"peacock",
+    "YouTube":"youtube", "Crunchyroll":"crunchyroll", "MUBI":"mubi",
+    "SonyLIV":"sonyliv", "Zee5":"zee5", "MX Player":"mxplayer", "JioCinema":"jiocinema"
+  };
+  function chLogoURL(name){
+    var s = CH_LOGOS[name];
+    return s ? "https://cdn.simpleicons.org/" + s : "";
+  }
+  function chSlotHTML(name){
+    var url = chLogoURL(name);
+    var img = url ? '<img class="ch-img" src="' + url + '" alt="" loading="lazy" />' : '';
+    var badge = '<span class="ch-badge" style="' + chBadgeStyle(name) + '"' + (url ? ' hidden' : '') + '>' + esc(name.charAt(0).toUpperCase()) + '</span>';
+    return '<span class="ch-slot">' + img + badge + '</span>';
+  }
   function chanOptHTML(name, selected){
-    return '<button type="button" class="dd-opt' + (selected ? ' selected' : '') + '" data-val="' + esc(name) + '"><span class="ch-badge" style="' + chBadgeStyle(name) + '">' + esc(name.charAt(0).toUpperCase()) + '</span><span class="ot">' + esc(name) + '</span><span class="ck">✓</span></button>';
+    return '<button type="button" class="dd-opt' + (selected ? ' selected' : '') + '" data-val="' + esc(name) + '">' + chSlotHTML(name) + '<span class="ot">' + esc(name) + '</span><span class="ck">✓</span></button>';
   }
   function renderChannel(){
     setFieldVal("channelVal", channelValue(), "Select channel");
-    var cv = channelValue(), bd = document.getElementById("channelBadge");
+    var cv = channelValue(), slot = document.getElementById("channelSlot"),
+        bd = document.getElementById("channelBadge"), im = document.getElementById("channelImg");
     if(cv){
-      bd.hidden = false;
+      slot.hidden = false;
       bd.textContent = cv.charAt(0).toUpperCase();
       bd.setAttribute("style", chBadgeStyle(cv));
-    } else bd.hidden = true;
+      var url = chLogoURL(cv);
+      if(url){
+        bd.hidden = true;
+        im.style.display = "";
+        if(im.getAttribute("src") !== url) im.src = url;
+      }else{
+        bd.hidden = false;
+        im.style.display = "none";
+        im.removeAttribute("src");
+      }
+    } else slot.hidden = true;
     var q = document.getElementById("channelSearch").value.trim().toLowerCase();
     var html = "";
     CHANNEL_GROUPS.forEach(function(g){
@@ -930,6 +969,13 @@
     });
     if(!html) html = '<div class="dd-none">No channel found.</div>';
     document.getElementById("channelList").innerHTML = html;
+    document.getElementById("channelList").querySelectorAll(".ch-img").forEach(function(pic){
+      pic.addEventListener("error", function(){
+        var b = pic.parentNode ? pic.parentNode.querySelector(".ch-badge") : null;
+        if(b) b.hidden = false;
+        pic.remove();
+      });
+    });
     bindOpts(document.getElementById("channelList"), function(o){
       channelSel = o; channelCustom = ""; channelOtherOpen = false;
       document.getElementById("channelOtherInput").value = "";
@@ -954,6 +1000,11 @@
     renderChannel();
   }
   document.getElementById("channelSearch").addEventListener("input", renderChannel);
+  /* Closed-field logo failed to load: fall back to the letter badge. */
+  document.getElementById("channelImg").addEventListener("error", function(){
+    this.style.display = "none";
+    document.getElementById("channelBadge").hidden = false;
+  });
   document.getElementById("channelOtherBtn").addEventListener("click", function(){
     channelOtherOpen = !channelOtherOpen;
     if(channelOtherOpen){ channelSel = ""; }
@@ -1069,22 +1120,29 @@
   document.addEventListener("click", function(){ closeAllPanels(); });
 
   /* ---------- form ---------- */
-  var formId = null, formPoster = "", formPosterBytes = null;
-  /* Poster size cell: bytes of the picked file, or estimated from the stored
-     base64 image when editing a title that already has a poster. */
-  function fmtMB(bytes){
-    if(bytes == null || isNaN(bytes)) return "—";
-    return (bytes / 1048576).toFixed(1) + " MB";
+  var formId = null, formPoster = "";
+  /* Rating auto-format: a bare number ("6.5", "9") becomes "6.5/10" / "9/10";
+     a value already containing "/10" and an empty value stay as they are. */
+  function fmtRating(v){
+    v = String(v == null ? "" : v).trim();
+    if(!v) return "";
+    if(v.indexOf("/10") > -1) return v;
+    if(/^\d+(\.\d+)?$/.test(v)) return v + "/10";
+    return v;
   }
-  function dataUrlBytes(s){
-    var i = String(s || "").indexOf(",");
-    if(i < 0) return null;
-    var b64 = String(s).slice(i + 1);
-    var pad = (b64.match(/=+$/) || [""])[0].length;
-    return Math.max(0, Math.floor(b64.length * 3 / 4) - pad);
+  /* Duration auto-format: "1:37" becomes "1:37 Hrs", a bare number ("10")
+     becomes "10 Hrs"; a value already containing "Hrs" stays as it is. */
+  function fmtDuration(v){
+    v = String(v == null ? "" : v).trim();
+    if(!v) return "";
+    if(/hrs/i.test(v)) return v;
+    if(/^\d+:\d{1,2}$/.test(v) || /^\d+(\.\d+)?$/.test(v)) return v + " Hrs";
+    return v;
   }
-  function updatePosterMB(){
-    document.getElementById("fPosterMB").textContent = fmtMB(formPosterBytes);
+  /* The MBs field: the title's file size in MB, typed as a plain number. */
+  function parseMBs(){
+    var v = parseFloat(String(document.getElementById("fMBs").value).replace(/,/g, ""));
+    return isNaN(v) ? null : v;
   }
   var catSel = document.getElementById("fCat");
   catSel.innerHTML = CATS.map(function(c){ return '<option value="'+esc(c)+'">'+esc(c)+'</option>'; }).join("");
@@ -1104,8 +1162,7 @@
     document.getElementById("fDrive").value = t ? (t.drive||"") : "";
     document.getElementById("fStory").value = t ? (t.story||"") : "";
     formPoster = t ? (t.poster||"") : "";
-    formPosterBytes = formPoster ? dataUrlBytes(formPoster) : null;
-    updatePosterMB();
+    document.getElementById("fMBs").value = (t && t.mbs != null && !isNaN(parseFloat(t.mbs))) ? String(t.mbs) : "";
     document.getElementById("fPoster").innerHTML = posterHTML(t);
     document.getElementById("btnFormDelete").style.display = t ? "" : "none";
   }
@@ -1115,6 +1172,8 @@
   document.getElementById("btnPickPoster").addEventListener("click", function(){
     posterTarget = "form"; document.getElementById("posterFile").click();
   });
+  document.getElementById("fRating").addEventListener("blur", function(){ this.value = fmtRating(this.value); });
+  document.getElementById("fDuration").addEventListener("blur", function(){ this.value = fmtDuration(this.value); });
   var dupCb = null;
   function showDupWarning(existing, cb){
     document.getElementById("dupText").textContent = 'This title already exists: ' + existing.name + ' (' + existing.category + '). Do you still want to save it?';
@@ -1140,11 +1199,12 @@
     var data = {
       name:name, category:catSel.value,
       genre:genreValue(),
-      rating:document.getElementById("fRating").value.trim(),
+      rating:fmtRating(document.getElementById("fRating").value),
       channel:channelValue(),
       quality:qualityValue(),
-      duration:document.getElementById("fDuration").value.trim(),
+      duration:fmtDuration(document.getElementById("fDuration").value),
       drive:document.getElementById("fDrive").value.trim(),
+      mbs:parseMBs(),
       story:document.getElementById("fStory").value.trim(),
       poster:formPoster
     };
@@ -1195,8 +1255,6 @@
       var data = cv.toDataURL("image/jpeg", 0.82);
       if(posterTarget==="form"){
         formPoster = data;
-        formPosterBytes = file.size;
-        updatePosterMB();
         document.getElementById("fPoster").innerHTML = '<img src="'+data+'" alt="Poster preview" />';
       }else{
         var t = byId(detailId); if(t){ t.poster = data; save(titles); renderDetail(detailId); toast("Poster updated ✓"); }
@@ -1248,7 +1306,7 @@
         titles = arr.filter(function(t){ return t && t.name && CATS.indexOf(t.category)>-1; }).map(function(t){
           return { id:t.id||uid(), name:String(t.name), category:t.category,
             genre:t.genre||"", rating:t.rating||"", channel:t.channel||"", quality:t.quality||"",
-            duration:t.duration||"", drive:t.drive||"", story:t.story||"",
+            duration:t.duration||"", drive:t.drive||"", mbs:(t.mbs!=null && !isNaN(parseFloat(t.mbs))) ? parseFloat(t.mbs) : null, story:t.story||"",
             poster:(typeof t.poster==="string" && /^data:image\/(jpeg|png|webp|gif);base64,/.test(t.poster)) ? t.poster : "",
             rejected:!!t.rejected };
         });
