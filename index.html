@@ -219,9 +219,10 @@
   }
   .poster .pe{font-size:38px;}
   .poster img{width:100%;height:100%;object-fit:contain;}
-  /* title under the poster stays on ONE line (as set before); the
-     narrower poster column still leaves room for normal names */
-  .dname{font-size:13px;font-weight:800;margin:8px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3;}
+  /* title under the poster WRAPS onto multiple lines so the FULL name
+     is always visible — wraps at word boundaries only, never mid-word,
+     no ellipsis */
+  .dname{font-size:13px;font-weight:800;margin:8px 2px 0;white-space:normal;overflow:visible;text-overflow:clip;word-break:normal;overflow-wrap:break-word;line-height:1.3;}
   .fields{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:5px;padding-top:1px;}
   .frow{display:grid;grid-template-columns:74px minmax(0,1fr);gap:6px;font-size:13px;line-height:1.35;min-width:0;align-items:start;}
   .frow .fl{width:auto;color:var(--muted);font-weight:600;font-size:11.5px;line-height:1.35;word-break:normal;overflow-wrap:normal;}
@@ -851,7 +852,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.17</span>
+        <span class="sv">4.18</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -2012,14 +2013,17 @@
   var SEASON_CATS = ["English Seasons","Indian Seasons","Turkish Seasons"];
   function isSeasonCat(c){ return SEASON_CATS.indexOf(c) > -1; }
   /* Display normalization: an older saved season value ending in "Hrs/epi"
-     is shown as "min/epi"; a value already ending in "min/epi" is left
-     exactly as it is, so the suffix is never doubled. */
+     is shown as "min/epi"; a season value ending in plain "Hrs" (without
+     "/epi") is also shown as "min/epi"; a value already ending in
+     "min/epi" is left exactly as it is, so the suffix is never doubled.
+     Display only — the stored value is never rewritten. */
   function dispDuration(v, cat){
     v = String(v == null ? "" : v).trim();
     if(!v) return "";
     if(isSeasonCat(cat)){
       if(/min\s*\/\s*epi\s*$/i.test(v)) return v.replace(/\s*min\s*\/\s*epi\s*$/i, " min/epi");
       if(/hrs?\s*\/\s*epi\s*$/i.test(v)) return v.replace(/\s*hrs?\s*\/\s*epi\s*$/i, " min/epi");
+      if(/hrs?\s*$/i.test(v)) return v.replace(/\s*hrs?\s*$/i, " min/epi");
     }
     return v;
   }
