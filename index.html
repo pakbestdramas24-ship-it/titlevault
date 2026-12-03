@@ -803,7 +803,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.9</span>
+        <span class="sv">4.10</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1368,7 +1368,7 @@
     document.getElementById("dName").textContent = t.name;
     var rows = [
       ["Genre", t.genre], ["Channel", t.channel], ["Quality", t.quality],
-      ["Rating", t.rating, true], ["Duration", t.duration]
+      ["Rating", t.rating, true], ["Duration", dispDuration(t.duration, t.category)]
     ];
     var epN = parseInt(t.episodes, 10);
     if(!isNaN(epN) && epN > 0) rows.push(["Episodes", String(epN)]);
@@ -1806,18 +1806,33 @@
     if(/^\d+(\.\d+)?$/.test(v)) return v + "/10";
     return v;
   }
-  /* Season categories: their Duration is per episode, shown as "Hrs/epi". */
+  /* Season categories: their Duration is per episode, shown as "min/epi"
+     (e.g. "0:49 min/epi"); movies show total hours as "Hrs" ("1:30 Hrs"). */
   var SEASON_CATS = ["English Seasons","Indian Seasons","Turkish Seasons"];
   function isSeasonCat(c){ return SEASON_CATS.indexOf(c) > -1; }
+  /* Display normalization: an older saved season value ending in "Hrs/epi"
+     is shown as "min/epi"; a value already ending in "min/epi" is left
+     exactly as it is, so the suffix is never doubled. */
+  function dispDuration(v, cat){
+    v = String(v == null ? "" : v).trim();
+    if(!v) return "";
+    if(isSeasonCat(cat)){
+      if(/min\s*\/\s*epi\s*$/i.test(v)) return v.replace(/\s*min\s*\/\s*epi\s*$/i, " min/epi");
+      if(/hrs?\s*\/\s*epi\s*$/i.test(v)) return v.replace(/\s*hrs?\s*\/\s*epi\s*$/i, " min/epi");
+    }
+    return v;
+  }
   /* Duration auto-format: "1:37" becomes "1:37 Hrs", a bare number ("10")
-     becomes "10 Hrs"; for a Seasons category the suffix is " Hrs/epi"
-     instead ("0:49 Hrs/epi"). A value already containing "Hrs" (with or
-     without "/epi") stays exactly as it is, so "/epi" is never doubled. */
+     becomes "10 Hrs"; for a Seasons category the suffix is " min/epi"
+     instead ("0:49 min/epi"). A value already carrying a suffix is only
+     normalized once (old "Hrs/epi" becomes "min/epi"), never doubled. */
   function fmtDuration(v, cat){
     v = String(v == null ? "" : v).trim();
     if(!v) return "";
+    v = dispDuration(v, cat);
+    if(/min\s*\/\s*epi/i.test(v)) return v;
     if(/hrs/i.test(v)) return v;
-    if(/^\d+:\d{1,2}$/.test(v) || /^\d+(\.\d+)?$/.test(v)) return v + (isSeasonCat(cat) ? " Hrs/epi" : " Hrs");
+    if(/^\d+:\d{1,2}$/.test(v) || /^\d+(\.\d+)?$/.test(v)) return v + (isSeasonCat(cat) ? " min/epi" : " Hrs");
     return v;
   }
   /* The Size field: the title's file size in MB, typed as a plain number. */
@@ -1883,7 +1898,7 @@
     document.getElementById("fRating").value = t ? (t.rating||"") : "";
     setChannelFromString(t ? (t.channel||"") : "");
     setQualityFromString(t ? (t.quality||"") : "");
-    document.getElementById("fDuration").value = t ? (t.duration||"") : "";
+    document.getElementById("fDuration").value = t ? dispDuration(t.duration, t.category) : "";
     document.getElementById("fDrive").value = t ? (t.drive||"") : "";
     document.getElementById("fStory").value = t ? (t.story||"") : "";
     formPoster = t ? (t.poster||"") : "";
@@ -2281,7 +2296,7 @@
     img.src = posterUrl;
   }
   /* OMDb Runtime is like "148 min" (or "N/A" for many series/dramas):
-     minutes become "H:MM Hrs" with zero-padded minutes — or "H:MM Hrs/epi"
+     minutes become "H:MM Hrs" with zero-padded minutes — or "H:MM min/epi"
      when the form's Category is a Seasons category (per-episode runtime). */
   function omdbDurationText(runtime, cat){
     if(!runtime || runtime === "N/A") return "";
@@ -2290,7 +2305,7 @@
     var mins = parseInt(m[0], 10);
     if(isNaN(mins) || mins <= 0) return "";
     var h = Math.floor(mins / 60), mm = mins % 60;
-    return h + ":" + (mm < 10 ? "0" : "") + mm + (isSeasonCat(cat) ? " Hrs/epi" : " Hrs");
+    return h + ":" + (mm < 10 ? "0" : "") + mm + (isSeasonCat(cat) ? " min/epi" : " Hrs");
   }
   var omdbBusy = false;
   function pickOmdbResult(item, key){
