@@ -872,7 +872,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.19</span>
+        <span class="sv">4.20</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -2611,6 +2611,86 @@
     })
     .catch(function(){ finish(null); });
   }
+  /* Channel fallback from TVMaze — FREE, no API key. OMDb carries no
+     channel / watch-provider data at all, so for a SERIES pick only,
+     TVMaze is asked which channel made the show: search
+     https://api.tvmaze.com/search/shows?q=<clean title> and take the
+     matched show's webChannel (a streaming service, e.g. Netflix)
+     first, else its network (a broadcast channel, e.g. AMC, TRT1).
+     The match must be the SAME show, never a lookalike — exactly the
+     fetchTvmazeRuntime rule above: the OMDb pick's imdbID against the
+     TVMaze show's externals.imdb wins first (that is how "Money
+     Heist" lands on "La Casa de Papel", not the Korea spin-off that
+     outranks it in search), then an exact name match, then the
+     highest search score only when it is strong (>= 0.9) and the
+     premiere year does not contradict the pick. Movies never come
+     here — TVMaze is TV-only, and a movie's channel is never guessed.
+     done(null) on no match, no webChannel/network, or any failure —
+     Channel then stays empty for manual picking. */
+  function fetchTvmazeChannel(rawName, imdbID, yearHint, done){
+    var cleanTitle = cleanOmdbQuery(rawName);
+    if(!cleanTitle){ done(null); return; }
+    var finished = false;
+    function finish(v){ if(!finished){ finished = true; done(v); } }
+    fetch("https://api.tvmaze.com/search/shows?q=" + encodeURIComponent(cleanTitle))
+    .then(function(r){
+      if(!r.ok) throw new Error("tvmaze " + r.status);
+      return r.json();
+    })
+    .then(function(results){
+      if(!Array.isArray(results) || !results.length){ finish(null); return; }
+      var target = normShowName(cleanTitle);
+      var imdbMatch = null, exact = null, best = null, bestScore = -Infinity;
+      results.forEach(function(en){
+        if(!en || !en.show || !en.show.id) return;
+        if(!imdbMatch && imdbID && en.show.externals && en.show.externals.imdb === imdbID) imdbMatch = en.show;
+        if(!exact && normShowName(en.show.name) === target) exact = en.show;
+        var sc = (typeof en.score === "number") ? en.score : 0;
+        if(sc > bestScore){ bestScore = sc; best = en.show; }
+      });
+      var show = imdbMatch || exact || null;
+      if(!show && best && bestScore >= 0.9){
+        var py = parseInt(String(best.premiered || "").slice(0, 4), 10);
+        if(isNaN(yearHint) || isNaN(py) || Math.abs(py - yearHint) <= 1) show = best;
+      }
+      if(!show){ finish(null); return; }
+      var name = "";
+      if(show.webChannel && show.webChannel.name) name = String(show.webChannel.name).trim();
+      else if(show.network && show.network.name) name = String(show.network.name).trim();
+      finish(name || null);
+    })
+    .catch(function(){ finish(null); });
+  }
+  /* Map a channel name fetched from TVMaze onto the app's Channel
+     list: an exact name wins, else a case-insensitive match, else a
+     match with spaces/punctuation stripped ("TRT1" -> "TRT 1").
+     Returns the list entry, or null when the name is not in the list
+     at all — the caller then keeps the fetched name itself, which
+     setChannelFromString stores through the Other/custom path. */
+  function matchChannelList(name){
+    var raw = String(name == null ? "" : name).trim();
+    if(!raw) return null;
+    var i, hit = null;
+    for(i = 0; i < CHANNELS_ALL.length; i++){
+      if(CHANNELS_ALL[i].toLowerCase() === raw.toLowerCase()){ hit = CHANNELS_ALL[i]; break; }
+    }
+    if(!hit){
+      var key = raw.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      for(i = 0; i < CHANNELS_ALL.length; i++){
+        if(CHANNELS_ALL[i].toLowerCase().replace(/[^a-z0-9]+/g, "") === key){ hit = CHANNELS_ALL[i]; break; }
+      }
+    }
+    return hit;
+  }
+  /* Fill Channel from a fetched name — checked at arrival time: only
+     a still-empty Channel is filled, so a channel he picked while the
+     fetch was in flight is never replaced. A name in the Channel list
+     selects that entry; any other real name goes in via Other. */
+  function applyFetchedChannel(name){
+    if(!name) return;
+    if(channelValue()) return;
+    setChannelFromString(matchChannelList(name) || String(name).trim());
+  }
   /* Episodes fill from season data, checked at arrival time: only a
      still-empty field is filled, so a number he typed while the fetch
      was in flight is never replaced. */
@@ -2767,13 +2847,16 @@
     document.getElementById("omdbResults").innerHTML = '<div class="omdb-loading">Fetching details\u2026</div>';
     /* Snapshot which fields are empty BEFORE filling — a field he already
        typed in is never overwritten (the poster is the one exception).
-       OMDb has no channel/watch-provider data, so Channel is never filled. */
+       OMDb has no channel/watch-provider data, so Channel comes from
+       TVMaze instead — series picks only, fetched below after the
+       modal closes, and only while Channel is still empty. */
     var storyEmpty = !document.getElementById("fStory").value.trim();
     var genreEmpty = !genreValue();
     var ratingEmpty = !document.getElementById("fRating").value.trim();
     var durationEmpty = !document.getElementById("fDuration").value.trim();
     var episodesEmpty = !document.getElementById("fEpisodes").value.trim();
     var langEmpty = !languagesArray().length;
+    var channelEmpty = !channelValue();
     var rawName = document.getElementById("fName").value;
     omdbFetch("https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
       + "&i=" + encodeURIComponent(item.imdbID) + "&plot=full")
@@ -2837,9 +2920,9 @@
          for a series pick. The field is re-checked on arrival, so a
          Duration he typed while this was in flight is never replaced.
          No TVMaze runtime anywhere -> Duration stays empty + toast. */
+      var yrHint = parseInt(String(d.Year || "").slice(0, 4), 10);
+      if(isNaN(yrHint)) yrHint = parseInt(parseYearFromName(rawName) || "", 10);
       if(durationFallback){
-        var yrHint = parseInt(String(d.Year || "").slice(0, 4), 10);
-        if(isNaN(yrHint)) yrHint = parseInt(parseYearFromName(rawName) || "", 10);
         fetchTvmazeRuntime(rawName, item.imdbID, yrHint, function(mins){
           var durEl = document.getElementById("fDuration");
           var txt = mins ? tvmazeRuntimeText(mins) : "";
@@ -2849,6 +2932,18 @@
             durationUnavailable = true;
             toast("Duration not available for this title.");
           }
+        });
+      }
+      /* TVMaze channel fallback: SERIES picks only, and only when
+         Channel was empty at pick time. applyFetchedChannel re-checks
+         on arrival, so a channel he picked while this was in flight
+         is never replaced; no TVMaze show or no webChannel/network
+         leaves Channel empty for manual picking. Movies skip this
+         entirely — TVMaze is TV-only and a movie channel is never
+         guessed. This fetch never blocks the other fields. */
+      if(channelEmpty && (d.Type === "series" || item.Type === "series")){
+        fetchTvmazeChannel(rawName, item.imdbID, yrHint, function(chName){
+          applyFetchedChannel(chName);
         });
       }
       function useSeriesPoster(){
