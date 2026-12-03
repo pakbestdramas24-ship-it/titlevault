@@ -900,7 +900,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.31</span>
+        <span class="sv">4.32</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -2316,6 +2316,53 @@
   document.getElementById("btnPickPoster").addEventListener("click", function(){
     posterTarget = "form"; document.getElementById("posterFile").click();
   });
+  /* ---------- Name Title Case ----------
+     As he types in the Name field, the first letter of every word
+     is capitalized automatically: the first letter of the name and
+     the first letter after each space ("house full 4" -> "House
+     Full 4", "money heist" -> "Money Heist"). ONLY that first
+     letter changes — the rest of each word stays exactly as typed,
+     so acronyms and inner capitals are untouched, and numbers are
+     untouched. Inside a hyphenated word the letter after a hyphen
+     is capitalized too ("quaid-e-azam" -> "Quaid-e-Azam"), EXCEPT
+     a standalone one-letter "e" segment, which is left exactly as
+     typed (the "e" in "Quaid-e-Azam" / "Dill-e-Nadan"). If he keeps
+     typing past that "e" (making the segment longer), the earlier
+     letter is capitalized on the next pass, because the whole
+     value is re-checked on every keystroke. Capitalization never
+     changes the string's length, and the caret/selection is
+     restored after the rewrite, so typing never jumps. */
+  function titleCaseName(s){
+    s = String(s == null ? "" : s);
+    if(!s) return s;
+    var out = s.split("");
+    function capAt(i){
+      var c = out[i];
+      if(!c) return;
+      if(c.toUpperCase() === c.toLowerCase()) return; /* not a cased letter */
+      var up = c.toUpperCase();
+      if(up.length === 1) out[i] = up;
+    }
+    for(var i = 0; i < s.length; i++){
+      if(i === 0 || s[i - 1] === " "){
+        capAt(i);
+      }else if(s[i - 1] === "-"){
+        var j = i;
+        while(j < s.length && s[j] !== "-" && s[j] !== " ") j++;
+        var seg = s.slice(i, j);
+        if(!(seg.length === 1 && seg.toLowerCase() === "e")) capAt(i);
+      }
+    }
+    return out.join("");
+  }
+  document.getElementById("fName").addEventListener("input", function(){
+    var nv = titleCaseName(this.value);
+    if(nv !== this.value){
+      var ss = this.selectionStart, se = this.selectionEnd;
+      this.value = nv;
+      try{ if(ss !== null && ss !== undefined) this.setSelectionRange(ss, se); }catch(e){}
+    }
+  });
   document.getElementById("fRating").addEventListener("blur", function(){ this.value = fmtRating(this.value); });
   document.getElementById("fDuration").addEventListener("blur", function(){ this.value = fmtDuration(this.value, formCat); });
   var dupCb = null;
@@ -2338,7 +2385,7 @@
   });
   document.getElementById("titleForm").addEventListener("submit", function(e){
     e.preventDefault();
-    var name = document.getElementById("fName").value.trim();
+    var name = titleCaseName(document.getElementById("fName").value.trim());
     if(!name){ toast("Please enter a name."); document.getElementById("fName").focus(); return; }
     /* Category and Status start empty in the new form, so ask him to
        pick them instead of silently saving a default. */
@@ -3088,12 +3135,87 @@
     if(e.target === this) closeOmdbModal();
   });
 
+  /* ---------- Category-aware Auto Fetch ----------
+     The Category picked in the form — read at the moment Search
+     Online is tapped (the formCat variable) — steers the fetch so
+     a name that exists on both sides (an Indian movie and an
+     English series with the same name) never fetches the wrong
+     side:
+       (a) TYPE: a Movies category searches OMDb with type=movie,
+           a Seasons category with type=series; a category that is
+           neither (Pakistani Dramas, Cartoons) passes no type and
+           keeps the old unfiltered search.
+       (b) LANGUAGE: when several strong candidates remain, the
+           one whose Language matches the category wins — Indian
+           -> Hindi, Pakistani -> Urdu, Turkish -> Turkish,
+           English -> English. No language match anywhere -> the
+           normal name-based pick, exactly as before; the fetch
+           never fails and never shows nothing because of this.
+     No Category picked -> both layers are off and the behavior is
+     exactly what it was before. */
+  function catOmdbType(cat){
+    if(!cat) return "";
+    if(cat === "English Movies" || cat === "English Movies Series"
+      || cat === "Indian Movies" || cat === "Indian Movies Series"
+      || cat === "Pakistani Movies") return "movie";
+    if(isSeasonCat(cat)) return "series";
+    return "";
+  }
+  function catPrefLang(cat){
+    if(!cat) return "";
+    if(cat === "Indian Movies" || cat === "Indian Movies Series" || cat === "Indian Seasons") return "Hindi";
+    if(cat === "Pakistani Movies" || cat === "Pakistani Dramas") return "Urdu";
+    if(cat === "Turkish Seasons") return "Turkish";
+    if(cat === "English Movies" || cat === "English Movies Series" || cat === "English Seasons") return "English";
+    return "";
+  }
+  /* Details lookup for the LANGUAGE of the top candidates only
+     (the search endpoint carries no Language field): one &i= call
+     per candidate, failures simply leave that candidate's language
+     unknown. done(map) maps imdbID -> the Language string ("" when
+     unknown). */
+  function fetchCandidateLanguages(key, items, done){
+    var map = {};
+    var remaining = items.length;
+    if(!remaining){ done(map); return; }
+    var finished = false;
+    items.forEach(function(it){
+      map[it.imdbID] = "";
+      omdbFetch("https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
+        + "&i=" + encodeURIComponent(it.imdbID))
+      .then(function(d){
+        if(d && d.Language && d.Language !== "N/A") map[it.imdbID] = String(d.Language);
+      })
+      .catch(function(){})
+      .then(function(){
+        remaining--;
+        if(remaining === 0 && !finished){ finished = true; done(map); }
+      });
+    });
+  }
+  /* OMDb's Language field is comma-separated ("English, Hindi"):
+     the preferred language matches only as a whole entry. */
+  function langMatches(langStr, pref){
+    if(!langStr || !pref) return false;
+    var parts = String(langStr).split(",");
+    for(var i = 0; i < parts.length; i++){
+      if(parts[i].trim().toLowerCase() === pref.toLowerCase()) return true;
+    }
+    return false;
+  }
+
   function startOmdbSearch(){
     var nameEl = document.getElementById("fName");
     var raw = nameEl.value.trim();
     if(!raw){ toast("Please enter a name first."); nameEl.focus(); return; }
     var key = getOmdbKey();
     if(!key){ toast("Add your free OMDb key in Settings to search online."); return; }
+    /* Category-aware fetch: snapshot the form's Category NOW, at
+       tap time — the type filter goes on every search attempt
+       below (year retry and alias/suffix fallbacks included), and
+       the language preference steers only the auto-fill pick. */
+    var fetchType = catOmdbType(formCat);
+    var prefLang = catPrefLang(formCat);
     var q = cleanOmdbQuery(raw);
     var year = parseYearFromName(raw);
     openOmdbModal(q);
@@ -3111,6 +3233,43 @@
        returns nothing is the name reported as not found. */
     var terms = omdbSearchTerms(raw);
     var ti = 0, yearTried = false;
+    /* The auto-fill decision for one term's ranked results, with
+       the category LANGUAGE preference layered on top (see
+       catPrefLang): with a preferred language and more than one
+       candidate, the top candidates (up to 3) are detail-fetched
+       and the language-matching ones — kept in ranked order — get
+       the auto-fill decision FIRST. A language pick that resolves
+       fills directly; no language match at all, or a language
+       subset that still cannot decide, falls back to the normal
+       name-based decision on the full ranked list. Only the
+       auto-fill pick is affected: when nothing auto-fills, the
+       ranked pick-list still shows ALL candidates, as before. */
+    function decideWithLanguage(ranked, baseKey){
+      function finishPick(auto){
+        if(auto){
+          var ay = String(auto.Year || "").slice(0, 4);
+          pickOmdbResult(auto, key, (auto.Title || "") + (ay ? " (" + ay + ")" : ""));
+          return;
+        }
+        renderOmdbResults(ranked.slice(0, 5), key);
+      }
+      if(!prefLang || ranked.length < 2){
+        pickAutoFillAsync(ranked, raw, key, finishPick, baseKey);
+        return;
+      }
+      var top = ranked.slice(0, 3);
+      fetchCandidateLanguages(key, top, function(map){
+        var langRanked = top.filter(function(it){ return langMatches(map[it.imdbID], prefLang); });
+        if(!langRanked.length){
+          pickAutoFillAsync(ranked, raw, key, finishPick, baseKey);
+          return;
+        }
+        pickAutoFillAsync(langRanked, raw, key, function(auto){
+          if(auto){ finishPick(auto); return; }
+          pickAutoFillAsync(ranked, raw, key, finishPick, baseKey);
+        }, baseKey);
+      });
+    }
     function advance(){
       if(year && !yearTried){ yearTried = true; attempt(); return; }
       ti++; yearTried = false;
@@ -3123,6 +3282,7 @@
       var termParent = terms[ti].parent;
       var url = "https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
         + "&s=" + encodeURIComponent(term)
+        + (fetchType ? "&type=" + encodeURIComponent(fetchType) : "")
         + (year && !yearTried ? "&y=" + encodeURIComponent(year) : "");
       omdbFetch(url).then(function(data){
         if(data && data.Response === "False"){
@@ -3160,14 +3320,7 @@
            auto-fills for "… 2026 S04". */
         var baseKey = normTitleKey(term);
         var ranked = rankOmdbResults(found, raw, baseKey);
-        pickAutoFillAsync(ranked, raw, key, function(auto){
-          if(auto){
-            var ay = String(auto.Year || "").slice(0, 4);
-            pickOmdbResult(auto, key, (auto.Title || "") + (ay ? " (" + ay + ")" : ""));
-            return;
-          }
-          renderOmdbResults(ranked.slice(0, 5), key);
-        }, baseKey);
+        decideWithLanguage(ranked, baseKey);
       }).catch(function(){
         closeOmdbModal();
         toast("Could not fetch \u2014 check your internet and key.");
