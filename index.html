@@ -900,7 +900,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.29</span>
+        <span class="sv">4.31</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -2753,13 +2753,16 @@
      EPISODE COUNT only. That endpoint returns NO Poster field at all
      (verified: Breaking Bad Season 1 has no Poster), so the season
      poster comes from TVMaze instead (fetchTvmazeSeasonPoster below).
-     done(null) when there is no season marker or the fetch fails —
+     When the typed name carries NO season marker, Season 1 is used —
+     a series entry without S01 still gets its first season's count
+     (e.g. "Ertughral Ghazi" -> "Resurrection: Ertugrul" Season 1 =
+     26 episodes, verified live). done(null) when the fetch fails —
      Episodes is then left empty; a Season failure never blocks or
      reverts the storyline / genre / rating / duration fill. */
   function fetchSeasonData(key, rawName, imdbID, done){
     if(typeof imdbID === "function"){ done = imdbID; imdbID = null; }
     var season = parseSeasonFromName(rawName);
-    if(season === null){ done(null); return; }
+    if(season === null) season = 1;
     var cleanTitle = cleanOmdbQuery(rawName);
     if(!cleanTitle && !imdbID){ done(null); return; }
     /* Pin by imdbID when the pick is known: a title search (?t=) can
@@ -2794,11 +2797,14 @@
   function normShowName(s){
     return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]+/gi, " ").trim();
   }
-  function fetchTvmazeSeasonPoster(rawName, imdbID, done){
+  function fetchTvmazeSeasonPoster(rawName, imdbID, done, resolvedTitle){
     if(typeof imdbID === "function"){ done = imdbID; imdbID = null; }
     var season = parseSeasonFromName(rawName);
     if(season === null){ done(null); return; }
-    var cleanTitle = cleanOmdbQuery(rawName);
+    /* Search TVMaze with the OMDb-RESOLVED title when known: his typed
+       spelling ("Ertughral Ghazi") finds nothing on TVMaze, while the
+       resolved title ("Resurrection: Ertugrul") finds the show. */
+    var cleanTitle = (resolvedTitle ? cleanOmdbQuery(resolvedTitle) : "") || cleanOmdbQuery(rawName);
     if(!cleanTitle){ done(null); return; }
     var finished = false;
     function finish(v){ if(!finished){ finished = true; done(v); } }
@@ -2859,8 +2865,10 @@
     var h = Math.floor(mins / 60), mm = mins % 60;
     return h + ":" + (mm < 10 ? "0" : "") + mm + " min/epi";
   }
-  function fetchTvmazeRuntime(rawName, imdbID, yearHint, done){
-    var cleanTitle = cleanOmdbQuery(rawName);
+  function fetchTvmazeRuntime(rawName, imdbID, yearHint, done, resolvedTitle){
+    /* Prefer the OMDb-RESOLVED title for the TVMaze search, exactly
+       like fetchTvmazeChannel: a misspelled typed name finds nothing. */
+    var cleanTitle = (resolvedTitle ? cleanOmdbQuery(resolvedTitle) : "") || cleanOmdbQuery(rawName);
     if(!cleanTitle){ done(null); return; }
     var finished = false;
     function finish(v){ if(!finished){ finished = true; done(v); } }
@@ -2910,8 +2918,12 @@
      here — TVMaze is TV-only, and a movie's channel is never guessed.
      done(null) on no match, no webChannel/network, or any failure —
      Channel then stays empty for manual picking. */
-  function fetchTvmazeChannel(rawName, imdbID, yearHint, done){
-    var cleanTitle = cleanOmdbQuery(rawName);
+  function fetchTvmazeChannel(rawName, imdbID, yearHint, done, resolvedTitle){
+    /* Prefer the OMDb-RESOLVED title for the TVMaze search: TVMaze
+       finds NOTHING for his typed spelling "Ertughral Ghazi" (0
+       results, verified live), while the resolved title
+       "Resurrection: Ertugrul" returns the show (network TRT1). */
+    var cleanTitle = (resolvedTitle ? cleanOmdbQuery(resolvedTitle) : "") || cleanOmdbQuery(rawName);
     if(!cleanTitle){ done(null); return; }
     var finished = false;
     function finish(v){ if(!finished){ finished = true; done(v); } }
@@ -3315,6 +3327,12 @@
          No TVMaze runtime anywhere -> Duration stays empty + toast. */
       var yrHint = parseInt(String(d.Year || "").slice(0, 4), 10);
       if(isNaN(yrHint)) yrHint = parseInt(parseYearFromName(rawName) || "", 10);
+      /* The OMDb-RESOLVED title of this pick: every TVMaze lookup below
+         searches with THIS name, never only his typed name — TVMaze
+         returns 0 results for a misspelling like "Ertughral Ghazi"
+         but finds the show under "Resurrection: Ertugrul". */
+      var resolvedTitle = (d && d.Title) ? String(d.Title) : ((item && item.Title) ? String(item.Title) : "");
+      var isSeriesPick = (d.Type === "series" || item.Type === "series");
       if(durationFallback){
         fetchTvmazeRuntime(rawName, item.imdbID, yrHint, function(mins){
           var durEl = document.getElementById("fDuration");
@@ -3325,7 +3343,7 @@
             durationUnavailable = true;
             toast("Duration not available for this title.");
           }
-        });
+        }, resolvedTitle);
       }
       /* Channel fallback, only when Channel was empty at pick time.
          applyFetchedChannel re-checks on arrival, so a channel he
@@ -3338,13 +3356,13 @@
          the movie's Channel simply stays empty. These fetches never
          block the other fields. */
       if(channelEmpty){
-        if(d.Type === "series" || item.Type === "series"){
+        if(isSeriesPick){
           fetchTvmazeChannel(rawName, item.imdbID, yrHint, function(chName){
             if(chName){ applyFetchedChannel(chName); return; }
             fetchWatchmodeChannel(item.imdbID, function(wmName){
               applyFetchedChannel(wmName);
             });
-          });
+          }, resolvedTitle);
         }else{
           fetchWatchmodeChannel(item.imdbID, function(wmName){
             applyFetchedChannel(wmName);
@@ -3361,9 +3379,11 @@
          alongside it for the episode count (Episodes fill, only when
          the field was empty). No TVMaze match, no season image, or a
          failed season-poster download all fall back to the series
-         poster from the title lookup. No season marker (a movie) uses
-         the title poster directly — already pinned to the exact
-         movie/year by the picked result's imdbID. */
+         poster from the title lookup. No season marker on a series
+         still fills Episodes from Season 1 (see the branch below);
+         a movie with no marker uses the title poster directly —
+         already pinned to the exact movie/year by the picked
+         result's imdbID. */
       if(parseSeasonFromName(rawName) !== null){
         fetchSeasonData(key, rawName, item.imdbID, function(sd){
           if(episodesEmpty) applySeasonEpisodes(sd);
@@ -3377,7 +3397,18 @@
           }else{
             useSeriesPoster();
           }
+        }, resolvedTitle);
+      }else if(isSeriesPick){
+        /* No season marker on a SERIES pick: Episodes still fills —
+           fetchSeasonData defaults to Season 1 in that case (e.g.
+           "Ertughral Ghazi" -> Season 1 = 26 episodes). The poster
+           stays the series poster; there is no season poster to ask
+           TVMaze for without a season number. A failed Season fetch
+           leaves Episodes empty and never blocks the other fields. */
+        fetchSeasonData(key, rawName, item.imdbID, function(sd){
+          if(episodesEmpty) applySeasonEpisodes(sd);
         });
+        useSeriesPoster();
       }else{
         useSeriesPoster();
       }
@@ -3398,7 +3429,12 @@
     res.sort(byName);
     if(!res.length){ box.innerHTML = '<div class="empty">No results found.</div>'; return; }
     box.innerHTML = res.map(function(t){
-      return '<div class="scard" data-id="'+t.id+'" role="button" tabindex="0"><div class="sn">'+esc(t.name)+'</div><div class="sm">'+esc(t.category)+(t.rating?' · <span class="r">'+esc(t.rating)+'</span>':'')+'</div></div>';
+      /* Subtitle: "Category · Rating · Size" — the Size segment (same
+         fmtGB as the category list: stored MBs / 1024) is added only
+         when the title has a positive size; with no size the line
+         stays exactly "Category · Rating", no dangling separator. */
+      var sz = titleMB(t) > 0 ? ' · ' + esc(fmtGB(titleMB(t))) : '';
+      return '<div class="scard" data-id="'+t.id+'" role="button" tabindex="0"><div class="sn">'+esc(t.name)+'</div><div class="sm">'+esc(t.category)+(t.rating?' · <span class="r">'+esc(t.rating)+'</span>':'')+sz+'</div></div>';
     }).join("");
     box.querySelectorAll(".scard").forEach(function(c){
       c.addEventListener("click", function(){ go({view:"detail", id:c.getAttribute("data-id")}); });
