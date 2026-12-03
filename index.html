@@ -274,15 +274,19 @@
   #view-form h1.page{margin:0 2px 4px;font-size:18px;}
   #view-form .btnrow{gap:6px;}
   #view-form .btnrow .btn{min-height:34px;padding:4px 8px;font-size:14px;}
-  #view-form .fposter .btn{min-height:32px;padding:4px 9px;font-size:13px;flex:none;}
+  #view-form .fposter .btn{min-height:26px;padding:2px 8px;font-size:12.5px;flex:none;}
   /* slim entry form: tight labels, ~32px fields, short story box */
   #view-form .fld label{margin:0 2px 1px;font-size:11px;}
   #view-form .fld input,#view-form .fld select,#view-form .dd-field{min-height:32px;padding:3px 8px;font-size:14px;}
   #view-form .fld textarea{min-height:38px;padding:4px 8px;font-size:14px;}
   #view-form .qrow .dd-field{min-height:30px;padding:2px 6px;}
-  #view-form .fposter{gap:8px;}
-  #view-form .fposter .poster{width:38px;height:50px;font-size:8px;}
-  #view-form .fposter .poster .pe{font-size:14px;}
+  /* Poster row: thumbnail TOP-aligned directly under the "Poster" label,
+     big enough that the clapperboard + "Movie Poster" text show in full
+     (no edge clipping); the two action buttons sit slim beside it. */
+  #view-form .fposter{gap:8px;align-items:flex-start;}
+  #view-form .fposter .poster{width:64px;height:86px;font-size:10px;padding:4px;gap:3px;line-height:1.2;}
+  #view-form .fposter .poster span{max-width:100%;}
+  #view-form .fposter .poster .pe{font-size:20px;}
   #view-form .hint{margin-top:2px;font-size:11px;}
   /* Size input: first of the Size / Duration / Location row (typed file size in MB) */
   #view-form #fMBs{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;}
@@ -466,7 +470,7 @@
   .omdb-box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px;}
   .omdb-box .fld input{width:100%;background:var(--input);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;outline:none;}
   .omdb-box .fld input:focus{border-color:var(--gold);}
-  .poster-actions{display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
+  .poster-actions{display:flex;flex-direction:column;gap:5px;align-items:flex-start;}
   .omdb-mbox{max-width:420px;max-height:84vh;overflow-y:auto;}
   .omdb-list{display:flex;flex-direction:column;gap:8px;}
   .omdb-item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:64px;cursor:pointer;color:var(--text);font:inherit;}
@@ -799,7 +803,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.8</span>
+        <span class="sv">4.9</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
