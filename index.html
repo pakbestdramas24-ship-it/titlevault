@@ -290,8 +290,26 @@
   #view-form #fEpisodes{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;}
   /* two fields side by side in one row */
   .form-row{display:flex;gap:5px;align-items:flex-start;}
-  .form-row .fld{flex:1;min-width:0;}
+  .form-row .fld{flex:1;min-width:0;display:flex;flex-direction:column;}
   .form-row .fld.wide{flex:1.55;}
+  /* Row 1 — Category / Second Category: labels on ONE line, inputs level.
+     Both labels are forced to a single line at the same height so neither
+     input is pushed down; "(optional)" is a small inline suffix. */
+  .form-row.cat-row{align-items:flex-end;}
+  .form-row.cat-row .fld.cat-main{flex:1.28;}
+  .form-row.cat-row .fld.cat-second{flex:1;}
+  .form-row.cat-row .fld label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;min-height:14px;}
+  .opt-suffix{font-size:9.5px;font-weight:600;color:var(--faint);}
+  /* Row 2 — Rating / Episodes / Status: Episodes narrow (small number only),
+     Status wide enough for "Downloaded" / "To Download" in full. */
+  .form-row.ratio-row .fld.rating-f{flex:1.02;}
+  .form-row.ratio-row .fld.episodes-f{flex:0 0 62px;}
+  .form-row.ratio-row .fld.status-f{flex:1.5;}
+  .form-row.ratio-row .fld label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;min-height:14px;}
+  #view-form #fStatus{font-size:13px;padding-left:6px;padding-right:2px;}
+  #view-form #fRating{font-size:13px;}
+  /* every form label stays on one line so rows never go uneven */
+  #view-form .fld label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .form-row .fld select{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .fld label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:0 2px 3px;}
   .fld input,.fld select,.fld textarea{
@@ -313,12 +331,12 @@
   .dd-panel{
     position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:50;
     background:var(--card);border:1px solid var(--line);border-radius:10px;
-    box-shadow:var(--shadow);padding:6px;max-height:264px;overflow-y:auto;
+    box-shadow:var(--shadow);padding:4px;max-height:264px;overflow-y:auto;
   }
   .dd-panel[hidden]{display:none;}
   .dd-opt{
-    width:100%;display:flex;align-items:center;gap:8px;background:transparent;border:none;
-    border-radius:8px;padding:8px 10px;min-height:38px;text-align:left;font-weight:600;font-size:14px;
+    width:100%;display:flex;align-items:center;gap:6px;background:transparent;border:none;
+    border-radius:7px;padding:5px 8px;min-height:30px;text-align:left;font-weight:600;font-size:13px;line-height:1.25;
   }
   .dd-opt:active{background:var(--card2);}
   .dd-opt .ot{flex:1;word-break:break-word;}
@@ -345,27 +363,31 @@
   .dd-opt.selected{background:var(--card2);}
   .dd-opt.selected .ck{visibility:visible;}
   .dd-group{
-    font-size:12px;font-weight:800;color:var(--orange);padding:8px 10px 3px;letter-spacing:.3px;
+    font-size:11px;font-weight:800;color:var(--orange);padding:6px 8px 2px;letter-spacing:.3px;
   }
-  .dd-search{padding:2px 2px 6px;position:sticky;top:-6px;background:var(--card);}
+  .dd-search{padding:2px 2px 4px;position:sticky;top:-4px;background:var(--card);}
   .dd-search input{
     width:100%;background:var(--input);border:1px solid var(--line);border-radius:8px;
-    padding:8px 10px;min-height:38px;outline:none;font-size:14px;
+    padding:5px 8px;min-height:30px;outline:none;font-size:13px;
   }
   .dd-search input:focus{border-color:var(--gold);}
-  .dd-other{border-top:1px solid var(--line);margin-top:4px;padding-top:4px;}
+  .dd-other{border-top:1px solid var(--line);margin-top:3px;padding-top:3px;}
   .dd-other input{
     width:100%;background:var(--input);border:1px solid var(--line);border-radius:8px;
-    padding:8px 10px;min-height:38px;outline:none;font-size:14px;margin-top:4px;
+    padding:5px 8px;min-height:30px;outline:none;font-size:13px;margin-top:3px;
   }
   .dd-other input:focus{border-color:var(--gold);}
-  .dd-none{padding:10px;color:var(--muted);font-size:13px;text-align:center;}
+  .dd-none{padding:7px 8px;color:var(--muted);font-size:12.5px;text-align:center;}
   /* quality: three compact dropdowns in one row */
   .qrow{display:flex;gap:5px;}
   .qrow .dd{flex:1;min-width:0;}
-  .qrow .dd-field{padding:8px;min-height:40px;gap:4px;}
+  .qrow .dd-field{padding:5px 6px;min-height:32px;gap:4px;}
   .qrow .dd-val{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .qrow .dd-panel{min-width:158px;}
+  .qrow .dd-panel{min-width:150px;padding:4px;}
+  /* native selects outside the custom menus (PDF category, PIN question):
+     compact field height so they match the smart sizing */
+  #view-pdf .fld select{min-height:36px;padding:6px 10px;font-size:14px;}
+  .mbox .fld select{min-height:36px;padding:6px 10px;font-size:14px;}
   .qrow .dd:last-child .dd-panel{left:auto;right:0;}
 
   .fposter{display:flex;gap:10px;align-items:center;}
@@ -573,26 +595,26 @@
           <label for="fName">Name *</label>
           <input id="fName" type="text" placeholder="e.g. Money Heist 2018 S01" />
         </div>
-        <div class="form-row">
-          <div class="fld wide">
+        <div class="form-row cat-row">
+          <div class="fld cat-main">
             <label for="fCat">Category</label>
             <select id="fCat"></select>
           </div>
-          <div class="fld">
-            <label for="fSecondCat">Second Category (optional)</label>
-            <input id="fSecondCat" type="text" placeholder="e.g. Comedy Series" />
+          <div class="fld cat-second">
+            <label for="fSecondCat">Second Category <span class="opt-suffix">(optional)</span></label>
+            <input id="fSecondCat" type="text" placeholder="e.g. Comedy" />
           </div>
         </div>
-        <div class="form-row">
-          <div class="fld">
+        <div class="form-row ratio-row">
+          <div class="fld rating-f">
             <label for="fRating">Rating</label>
             <input id="fRating" type="text" inputmode="decimal" placeholder="e.g. 9.2/10" />
           </div>
-          <div class="fld">
+          <div class="fld episodes-f">
             <label for="fEpisodes">Episodes</label>
-            <input id="fEpisodes" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 13" />
+            <input id="fEpisodes" type="number" inputmode="numeric" min="0" step="1" placeholder="13" />
           </div>
-          <div class="fld">
+          <div class="fld status-f">
             <label for="fStatus">Status</label>
             <select id="fStatus">
               <option value="downloaded">Downloaded</option>
@@ -756,7 +778,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.3</span>
+        <span class="sv">4.4</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1937,6 +1959,39 @@
       return r.json();
     });
   }
+  /* Season number written in the entry name: "Breaking Bad 2008 S01" -> 1,
+     "Money Heist 2018 S01" -> 1, "Show Season 2" -> 2. No marker (a movie,
+     or a series name without S01) -> null, and Episodes is left empty —
+     the count is never guessed. */
+  function parseSeasonFromName(raw){
+    var s = String(raw == null ? "" : raw);
+    var m = /\bS(\d{1,2})(?:E\d{1,2})?\b/i.exec(s) || /\bSeason\s*(\d{1,2})\b/i.exec(s);
+    if(!m) return null;
+    var n = parseInt(m[1], 10);
+    return (isNaN(n) || n <= 0) ? null : n;
+  }
+  /* Episodes auto-fill: OMDb's title lookup has no episode count, so ask
+     its Season endpoint (?t=<clean title>&Season=<n>) and count the items
+     in the returned Episodes array. Fire-and-forget on purpose: a failed
+     or empty Season fetch leaves Episodes empty and never blocks or
+     reverts the storyline / genre / rating / duration / poster fill. */
+  function fillEpisodesFromOmdb(key, rawName){
+    var season = parseSeasonFromName(rawName);
+    if(season === null) return;
+    var cleanTitle = cleanOmdbQuery(rawName);
+    if(!cleanTitle) return;
+    var url = "https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
+      + "&t=" + encodeURIComponent(cleanTitle) + "&Season=" + season;
+    omdbFetch(url).then(function(sd){
+      if(!sd || sd.Response === "False") return;
+      var eps = sd.Episodes;
+      if(!Array.isArray(eps) || !eps.length) return;
+      var epEl = document.getElementById("fEpisodes");
+      /* Re-check at arrival time: only fill a still-empty field, so a
+         number he typed while the fetch was in flight is never replaced. */
+      if(epEl && !epEl.value.trim()) epEl.value = String(eps.length);
+    }).catch(function(){ /* leave Episodes empty */ });
+  }
   function openOmdbModal(q){
     document.getElementById("omdbQueryLabel").textContent = q ? ("Results for \u201C" + q + "\u201D \u2014 tap one to use it.") : "";
     document.getElementById("omdbResults").innerHTML = '<div class="omdb-loading">Searching OMDb\u2026</div>';
@@ -2061,6 +2116,8 @@
     var genreEmpty = !genreValue();
     var ratingEmpty = !document.getElementById("fRating").value.trim();
     var durationEmpty = !document.getElementById("fDuration").value.trim();
+    var episodesEmpty = !document.getElementById("fEpisodes").value.trim();
+    var rawName = document.getElementById("fName").value;
     omdbFetch("https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
       + "&i=" + encodeURIComponent(item.imdbID) + "&plot=full")
     .then(function(d){
@@ -2080,6 +2137,10 @@
         var dt = omdbDurationText(d.Runtime, catSel.value);
         if(dt) document.getElementById("fDuration").value = dt;
       }
+      /* Episodes: only when the field was empty, via the Season endpoint.
+         Independent of everything else — it runs alongside the poster
+         attempt below and its failure changes nothing else. */
+      if(episodesEmpty) fillEpisodesFromOmdb(key, rawName);
       /* 2) The pick is done: close the picker now, then attempt the poster
          separately with its own outcome. A dead poster link (404, network,
          CORS) keeps the existing poster and only changes the message. */
