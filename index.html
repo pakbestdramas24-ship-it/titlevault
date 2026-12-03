@@ -206,12 +206,14 @@
   /* detail — smart two-column layout: the poster takes a modest share
      of the width and the fields get the rest, so values are never
      squeezed. Every field row is a grid with ONE fixed narrow label
-     column (96px — every label, even "Second Category" and
-     "Download Site", fits on ONE line) and a flexible value column. Values use normal
+     column (80px, 4px gap — labels and values sit close together so
+     values shift left and stay fully visible; the two longest labels,
+     "Second Category" and "Download Site", may wrap to two lines)
+     and a flexible value column. Values use normal
      word-breaking ONLY: text wraps at spaces / commas, never in the
      middle of a word — "Malayalam" and "123Movies" always stay whole. */
   .detail-top{display:flex;gap:10px;align-items:flex-start;}
-  .poster-col{flex:0 1 36%;width:36%;max-width:150px;min-width:0;}
+  .poster-col{flex:0 1 42%;width:42%;max-width:176px;min-width:0;}
   .poster{
     width:100%;height:auto;aspect-ratio:2/3;flex:none;border-radius:10px;border:1px solid var(--line);
     background:var(--card2);display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -224,7 +226,7 @@
      no ellipsis */
   .dname{font-size:13px;font-weight:800;margin:8px 2px 0;white-space:normal;overflow:visible;text-overflow:clip;word-break:normal;overflow-wrap:break-word;line-height:1.3;}
   .fields{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:1px;}
-  .frow{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px;font-size:13px;line-height:1.22;min-width:0;align-items:start;}
+  .frow{display:grid;grid-template-columns:80px minmax(0,1fr);gap:4px;font-size:13px;line-height:1.22;min-width:0;align-items:start;}
   .frow .fl{width:auto;color:var(--muted);font-weight:600;font-size:11.5px;line-height:1.22;word-break:normal;overflow-wrap:normal;}
   .frow .fl.wide{width:auto;}
   .frow .fv{min-width:0;font-weight:600;word-break:normal;overflow-wrap:normal;hyphens:none;}
@@ -555,7 +557,7 @@
     .lrow{grid-template-columns:1fr 60px 42px 60px;}
     #listTable .lrow{grid-template-columns:1fr 66px 40px 52px;}
     #allTable .lrow{grid-template-columns:1fr 58px 42px 54px;}
-    .poster-col{flex-basis:34%;width:34%;max-width:140px;}
+    .poster-col{flex-basis:40%;width:40%;max-width:160px;}
     #view-detail .poster{width:100%;height:auto;}
   }
 </style>
@@ -898,7 +900,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.26</span>
+        <span class="sv">4.27</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
