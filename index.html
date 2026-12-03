@@ -211,7 +211,7 @@
      word-breaking ONLY: text wraps at spaces / commas, never in the
      middle of a word — "Malayalam" and "123Movies" always stay whole. */
   .detail-top{display:flex;gap:10px;align-items:flex-start;}
-  .poster-col{flex:0 1 42%;width:42%;max-width:176px;min-width:0;}
+  .poster-col{flex:0 1 36%;width:36%;max-width:150px;min-width:0;}
   .poster{
     width:100%;height:auto;aspect-ratio:2/3;flex:none;border-radius:10px;border:1px solid var(--line);
     background:var(--card2);display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -397,8 +397,8 @@
   .ch-slot .ch-badge{position:absolute;inset:0;width:auto;height:auto;border-radius:0;}
   .ch-slot .ch-img{position:relative;z-index:1;max-width:26px;max-height:18px;width:auto;height:auto;object-fit:contain;display:block;}
   /* Detail page channel row: logo chip + name side by side, slightly larger */
-  .frow .fv.ch-fv{display:flex;align-items:center;gap:7px;}
-  .frow .fv.ch-fv>span:last-child{min-width:0;word-break:normal;overflow-wrap:normal;}
+  .frow .fv.ch-fv{display:flex;align-items:center;gap:7px;flex-wrap:wrap;row-gap:2px;}
+  .frow .fv.ch-fv>span:last-child{flex:1 1 auto;min-width:0;word-break:normal;overflow-wrap:normal;}
   .ch-slot.lg{width:36px;height:26px;}
   .ch-slot.lg .ch-img{max-width:32px;max-height:22px;}
   /* download-website logo slot: same chip as the channel chip — real logo
@@ -417,8 +417,8 @@
   .dl-slot[hidden]{display:none;}
   .dl-slot .dl-badge{position:absolute;inset:0;width:auto;height:auto;border-radius:0;}
   .dl-slot .dl-img{position:relative;z-index:1;max-width:26px;max-height:18px;width:auto;height:auto;object-fit:contain;display:block;}
-  .frow .fv.dl-fv{display:flex;align-items:center;gap:7px;}
-  .frow .fv.dl-fv>span:last-child{min-width:0;word-break:normal;overflow-wrap:normal;}
+  .frow .fv.dl-fv{display:flex;align-items:center;gap:7px;flex-wrap:wrap;row-gap:2px;}
+  .frow .fv.dl-fv>span:last-child{flex:1 1 auto;min-width:0;word-break:normal;overflow-wrap:normal;}
   .dl-slot.lg{width:36px;height:26px;}
   .dl-slot.lg .dl-img{max-width:32px;max-height:22px;}
   .dd-opt .ck{flex:none;color:var(--gold);font-weight:800;visibility:hidden;}
@@ -555,7 +555,7 @@
     .lrow{grid-template-columns:1fr 60px 42px 60px;}
     #listTable .lrow{grid-template-columns:1fr 66px 40px 52px;}
     #allTable .lrow{grid-template-columns:1fr 58px 42px 54px;}
-    .poster-col{width:40%;max-width:150px;}
+    .poster-col{flex-basis:34%;width:34%;max-width:140px;}
     #view-detail .poster{width:100%;height:auto;}
   }
 </style>
@@ -898,7 +898,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.25</span>
+        <span class="sv">4.26</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
