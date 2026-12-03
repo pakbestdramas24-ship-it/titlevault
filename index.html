@@ -900,7 +900,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.27</span>
+        <span class="sv">4.28</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -2494,6 +2494,59 @@
     q = q.replace(/\s+/g, " ").replace(/[\s\-\u2013\u2014:]$/g, "").trim();
     return q || String(raw == null ? "" : raw).trim();
   }
+  /* Plain-ASCII form of a search query: OMDb's search finds NOTHING for
+     names typed with Turkish characters ("Diriliş: Ertuğrul" -> 0
+     results, verified live), so strip diacritics to their base letters
+     (ş->s, ğ->g, ü->u, ö->o, ç->c, â->a; the dotless ı and dotted İ
+     have no decomposition, so they are mapped first), drop ":" and
+     collapse spaces. "Diriliş: Ertuğrul" -> "Dirilis Ertugrul",
+     "Kuruluş: Osman" -> "Kurulus Osman". */
+  function normalizeOmdbText(s){
+    var t = String(s == null ? "" : s);
+    t = t.replace(/\u0130/g, "I").replace(/\u0131/g, "i");
+    try{ t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }catch(e){}
+    t = t.replace(/:/g, " ").replace(/\s+/g, " ").trim();
+    return t;
+  }
+  /* Some shows are listed on OMDb ONLY under a different (English)
+     name than the one he types — no spelling of the typed name finds
+     them (verified live): "Kurulus Osman" finds nothing, OMDb calls
+     it "Establishment: Osman"; "Muhtesem Yuzyil" finds nothing, OMDb
+     calls it "The Magnificent Century". Keys are the normalized,
+     lowercased query with year/season markers already stripped;
+     values are the search term to use instead. The results then rank
+     normally against that term. */
+  var OMDB_QUERY_ALIASES = {
+    "kurulus osman": "Establishment Osman",
+    "muhtesem yuzyil": "Magnificent Century",
+    "muhtesem yuzyil kosem": "Magnificent Century Kosem",
+    "dirilis ertugrul": "Ertugrul"
+  };
+  /* The ordered list of search terms for one typed name: the alias
+     term first when the name has one, then the normalized name, each
+     followed by SUFFIX retries that drop leading words one at a time.
+     OMDb is spelling-strict — "Mere Paas Tum Ho" finds nothing but
+     "Paas Tum Ho" finds "Meray Paas Tum Ho" (verified live) — so a
+     term that returns nothing is retried shorter. Retries stop at
+     the last word; a lone leftover article/preposition ("The", "Of")
+     is never searched on its own. */
+  function omdbSearchTerms(raw){
+    var base = normalizeOmdbText(cleanOmdbQuery(raw));
+    var terms = [];
+    function add(t){ if(t && terms.indexOf(t) === -1) terms.push(t); }
+    function addSuffixes(t){
+      var w = t.split(/\s+/).filter(function(x){ return !!x; });
+      for(var i = 1; i < w.length; i++){
+        if(w.length - i === 1 && /^(the|a|an|of|and|or|in|on|at|to|by|for)$/i.test(w[i])) break;
+        add(w.slice(i).join(" "));
+      }
+    }
+    var alias = OMDB_QUERY_ALIASES[base.toLowerCase()];
+    if(alias){ add(alias); addSuffixes(alias); }
+    add(base); addSuffixes(base);
+    if(!terms.length) add(cleanOmdbQuery(raw));
+    return terms;
+  }
   function omdbFetch(url){
     return fetch(url).then(function(r){
       if(!r.ok) throw new Error("omdb " + r.status);
@@ -2528,8 +2581,12 @@
      entry matches its series). A result title scores tier 0 on exact
      normalized equality, tier 1 when it merely STARTS WITH the typed
      base (a subtitle: typed "Baahubali" vs "Baahubali: The
-     Beginning"), tier 2 otherwise. Ranking is tier first, then a
-     typed-year match as a boost, then OMDb's own order. */
+     Beginning") or ENDS WITH it (a suffix/alias find: "Meray Paas
+     Tum Ho" via "Paas Tum Ho"), tier 2 otherwise. Ranking is tier
+     first, then a typed-year match as a boost, then OMDb's own
+     order. When the results came from an alias/suffix search term
+     rather than the typed name itself, callers pass that term's key
+     as the base — the alias title is an exact match for its term. */
   function normTitleKey(s){
     var t = String(s == null ? "" : s).toLowerCase();
     try{ return t.replace(/[^\p{L}\p{N}]+/gu, ""); }
@@ -2541,14 +2598,19 @@
     var k = normTitleKey(item && item.Title);
     if(k === base) return 0;
     if(k && k.indexOf(base) === 0) return 1;
+    /* A title that ENDS WITH the search term is just as strong: it is
+       how suffix/alias finds look — "Meray Paas Tum Ho" found via
+       "Paas Tum Ho", "Resurrection: Ertugrul" via "Ertugrul", "The
+       Magnificent Century" via "Magnificent Century". */
+    if(k && base.length >= 3 && k.length > base.length && k.slice(-base.length) === base) return 1;
     return 2;
   }
   function omdbYearMatches(item, year){
     if(!year) return false;
     return String((item && item.Year) || "").slice(0, 4) === String(year);
   }
-  function rankOmdbResults(res, raw){
-    var base = typedBaseKey(raw);
+  function rankOmdbResults(res, raw, baseKey){
+    var base = baseKey || typedBaseKey(raw);
     var year = parseYearFromName(raw);
     return res.map(function(item, i){
       return { item:item, i:i, tier:omdbTier(item, base), ym:omdbYearMatches(item, year) ? 0 : 1 };
@@ -2567,8 +2629,8 @@
      Beginning" case). Several matches at the winning tier fill only
      when the typed year singles one out ("Dilwale 2015"); "Dilwale"
      with no year keeps both the 2015 and 1994 films in the list. */
-  function pickAutoFill(ranked, raw){
-    var base = typedBaseKey(raw);
+  function pickAutoFill(ranked, raw, baseKey){
+    var base = baseKey || typedBaseKey(raw);
     if(!base) return null;
     var year = parseYearFromName(raw);
     var exact = [], starts = [];
@@ -2611,16 +2673,16 @@
       done(isNaN(n) ? null : n);
     }).catch(function(){ done(null); });
   }
-  function pickAutoFillAsync(ranked, raw, key, doneCb){
+  function pickAutoFillAsync(ranked, raw, key, doneCb, baseKey){
     var season = parseSeasonFromName(raw);
-    if(season === null){ doneCb(pickAutoFill(ranked, raw)); return; }
-    var base = typedBaseKey(raw);
+    if(season === null){ doneCb(pickAutoFill(ranked, raw, baseKey)); return; }
+    var base = baseKey || typedBaseKey(raw);
     if(!base){ doneCb(null); return; }
     var exact = [];
     ranked.forEach(function(item){
       if(omdbTier(item, base) === 0) exact.push(item);
     });
-    if(!exact.length){ doneCb(pickAutoFill(ranked, raw)); return; }
+    if(!exact.length){ doneCb(pickAutoFill(ranked, raw, baseKey)); return; }
     var seriesExact = exact.filter(function(it){
       return String((it && it.Type) || "").toLowerCase() === "series";
     });
@@ -2976,17 +3038,32 @@
     var q = cleanOmdbQuery(raw);
     var year = parseYearFromName(raw);
     openOmdbModal(q);
-    /* Year first: when the name carries a year ("Dilwale 2015"), search
-       WITH it (&y=<year>) so only that year's movie shows — the picked
-       result's imdbID then pins the poster to that exact movie and
-       year, never another year's same-name film. If the year matches
-       nothing on OMDb (his "Money Heist 2018" vs OMDb's 2017), fall
-       back to the same search WITHOUT the year so he still gets
-       results. An invalid-key error never falls back. */
-    function attempt(withYear){
+    /* Search terms, in order (see omdbSearchTerms): the alias term
+       when the name has one, the normalized name, then suffix retries
+       dropping leading words. Each term is tried WITH the typed year
+       first, then without it, before moving to the next term.
+       Year first: when the name carries a year ("Dilwale 2015"),
+       search WITH it (&y=<year>) so only that year's movie shows —
+       the picked result's imdbID then pins the poster to that exact
+       movie and year, never another year's same-name film. If the
+       year matches nothing on OMDb (his "Money Heist 2018" vs OMDb's
+       2017), the same term is retried WITHOUT the year. An
+       invalid-key error never falls back. Only when EVERY term
+       returns nothing is the name reported as not found. */
+    var terms = omdbSearchTerms(raw);
+    var ti = 0, yearTried = false;
+    function advance(){
+      if(year && !yearTried){ yearTried = true; attempt(); return; }
+      ti++; yearTried = false;
+      if(ti < terms.length){ attempt(); return; }
+      closeOmdbModal();
+      toast("No poster found for this name.");
+    }
+    function attempt(){
+      var term = terms[ti];
       var url = "https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
-        + "&s=" + encodeURIComponent(q)
-        + (withYear && year ? "&y=" + encodeURIComponent(year) : "");
+        + "&s=" + encodeURIComponent(term)
+        + (year && !yearTried ? "&y=" + encodeURIComponent(year) : "");
       omdbFetch(url).then(function(data){
         if(data && data.Response === "False"){
           if(data.Error && /invalid api key/i.test(data.Error)){
@@ -2994,29 +3071,28 @@
             toast("Could not fetch \u2014 check your internet and key.");
             return;
           }
-          if(withYear && year){ attempt(false); return; }
-          closeOmdbModal();
-          toast("No poster found for this name.");
+          advance();
           return;
         }
         var found = (data && data.Search ? data.Search : []).filter(function(x){
           return x && x.imdbID;
         });
-        if(!found.length){
-          if(withYear && year){ attempt(false); return; }
-          closeOmdbModal(); toast("No poster found for this name."); return;
-        }
+        if(!found.length){ advance(); return; }
         /* Name-keyed Auto Fetch: rank ALL results by how well their
-           title matches the typed name (best first). One strong name
-           match fills the poster + details directly — no list, no
-           wrong-poster pick; no strong match, or several, shows the
-           ranked list (top 5) for him to tap, as before. When the
-           name carries a season marker, the decision is async: the
-           season number disambiguates same-name series by
-           totalSeasons (see pickAutoFillAsync) — the typed year is
-           only a boost there, never a hard filter, so an ongoing
-           series ("2023–") still auto-fills for "… 2026 S04". */
-        var ranked = rankOmdbResults(found, raw);
+           title matches the term that FOUND them (best first) — for
+           an alias/suffix find that term, not the typed name, is the
+           match key, so "Establishment: Osman" is an exact match for
+           its alias term. One strong name match fills the poster +
+           details directly — no list, no wrong-poster pick; no
+           strong match, or several, shows the ranked list (top 5)
+           for him to tap, as before. When the name carries a season
+           marker, the decision is async: the season number
+           disambiguates same-name series by totalSeasons (see
+           pickAutoFillAsync) — the typed year is only a boost there,
+           never a hard filter, so an ongoing series ("2023–") still
+           auto-fills for "… 2026 S04". */
+        var baseKey = normTitleKey(term);
+        var ranked = rankOmdbResults(found, raw, baseKey);
         pickAutoFillAsync(ranked, raw, key, function(auto){
           if(auto){
             var ay = String(auto.Year || "").slice(0, 4);
@@ -3024,13 +3100,13 @@
             return;
           }
           renderOmdbResults(ranked.slice(0, 5), key);
-        });
+        }, baseKey);
       }).catch(function(){
         closeOmdbModal();
         toast("Could not fetch \u2014 check your internet and key.");
       });
     }
-    attempt(true);
+    attempt();
   }
   function renderOmdbResults(res, key){
     var box = document.getElementById("omdbResults");
