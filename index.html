@@ -79,7 +79,25 @@
   .filterrow{display:flex;gap:6px;margin:0 2px 6px;}
   .filterrow .catfilter{flex:1;min-width:0;margin:0;}
   .catfilter label{font-size:11.5px;margin:0 2px 1px;}
-  .catfilter select{min-height:28px;padding:2px 6px;font-size:13px;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .catfilter .dd-field{min-height:28px;padding:2px 6px;font-size:13px;}
+  .catfilter .dd-val{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  /* compact filter menus (Category / Second Category on the Category page):
+     custom dropdowns instead of the oversized system select menu — slim
+     rows, small text, tight padding, and a radio circle on the right of
+     each row showing the current selection, like the system menu but smart. */
+  .filterrow .dd-panel{max-height:320px;padding:4px;}
+  .fdd-opt{
+    width:100%;display:flex;align-items:center;gap:8px;background:transparent;border:none;
+    border-radius:7px;padding:5px 8px;min-height:30px;text-align:left;font-weight:600;font-size:13px;
+  }
+  .fdd-opt:active{background:var(--card2);}
+  .fdd-opt .ot{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .fdd-radio{
+    flex:none;width:15px;height:15px;border-radius:50%;border:2px solid var(--faint);
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+  .fdd-opt.selected .fdd-radio{border-color:#5b9bd5;}
+  .fdd-opt.selected .fdd-radio::after{content:"";width:7px;height:7px;border-radius:50%;background:#5b9bd5;}
 
   h1.page{font-size:21px;margin:8px 2px 10px;font-weight:800;}
   h2.sec{font-size:15px;margin:16px 2px 8px;font-weight:700;}
@@ -266,8 +284,10 @@
   #view-form .fposter .poster{width:38px;height:50px;font-size:8px;}
   #view-form .fposter .poster .pe{font-size:14px;}
   #view-form .hint{margin-top:2px;font-size:11px;}
-  /* MBs size input: first of the MBs / Duration / Location row (typed file size in MB) */
+  /* Size input: first of the Size / Duration / Location row (typed file size in MB) */
   #view-form #fMBs{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;}
+  /* Episodes input: middle cell of the Rating / Episodes / Status row */
+  #view-form #fEpisodes{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;}
   /* two fields side by side in one row */
   .form-row{display:flex;gap:5px;align-items:flex-start;}
   .form-row .fld{flex:1;min-width:0;}
@@ -490,12 +510,22 @@
       </div>
       <div class="filterrow">
         <div class="fld catfilter">
-          <label for="catFilter">Category</label>
-          <select id="catFilter"></select>
+          <label>Category</label>
+          <div class="dd" id="ddCatFilter">
+            <button type="button" class="dd-field" id="catFilterField" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val" id="catFilterVal">All Categories</span><span class="dd-caret">▾</span></button>
+            <div class="dd-panel" id="catFilterPanel" hidden>
+              <div id="catFilterList"></div>
+            </div>
+          </div>
         </div>
         <div class="fld catfilter">
-          <label for="secFilter">Second Category</label>
-          <select id="secFilter"></select>
+          <label>Second Category</label>
+          <div class="dd" id="ddSecFilter">
+            <button type="button" class="dd-field" id="secFilterField" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val" id="secFilterVal">All</span><span class="dd-caret">▾</span></button>
+            <div class="dd-panel" id="secFilterPanel" hidden>
+              <div id="secFilterList"></div>
+            </div>
+          </div>
         </div>
       </div>
       <div class="ltable" id="listTable"></div>
@@ -549,14 +579,18 @@
             <select id="fCat"></select>
           </div>
           <div class="fld">
-            <label for="fRating">Rating</label>
-            <input id="fRating" type="text" inputmode="decimal" placeholder="e.g. 9.2/10" />
+            <label for="fSecondCat">Second Category (optional)</label>
+            <input id="fSecondCat" type="text" placeholder="e.g. Comedy Series" />
           </div>
         </div>
         <div class="form-row">
           <div class="fld">
-            <label for="fSecondCat">Second Category (optional)</label>
-            <input id="fSecondCat" type="text" placeholder="e.g. Comedy Series" />
+            <label for="fRating">Rating</label>
+            <input id="fRating" type="text" inputmode="decimal" placeholder="e.g. 9.2/10" />
+          </div>
+          <div class="fld">
+            <label for="fEpisodes">Episodes</label>
+            <input id="fEpisodes" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 13" />
           </div>
           <div class="fld">
             <label for="fStatus">Status</label>
@@ -568,7 +602,7 @@
         </div>
         <div class="form-row">
           <div class="fld">
-            <label for="fMBs">MBs</label>
+            <label for="fMBs">Size</label>
             <input id="fMBs" type="text" inputmode="decimal" placeholder="0" />
           </div>
           <div class="fld">
@@ -722,7 +756,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.2</span>
+        <span class="sv">4.3</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1033,23 +1067,38 @@
      The category filter dropdown on this page is the single source of the
      selection — the Dashboard rows and the Category nav heading both land
      here with the filter already set. */
-  var catFilter = document.getElementById("catFilter");
-  catFilter.innerHTML = '<option value="">All Categories</option>' + CATS.map(function(c){
-    return '<option value="'+esc(c)+'">'+esc(c)+'</option>';
-  }).join("");
-  catFilter.addEventListener("change", function(){
-    exitSelect();
-    var c = this.value || null;
-    cur = { view:"list", cat:c };
-    renderList(c);
-    updateHeader(cur);
-    history.replaceState({view:"list", cat:c, id:null}, "");
-  });
+  /* Both filters are custom compact dropdowns (the system select menu was
+     oversized): slim rows with a radio circle on the right marking the
+     current selection; tapping a row picks it and closes the menu. */
+  function fddOptHTML(val, label, selected){
+    return '<button type="button" class="fdd-opt'+(selected?' selected':'')+'" data-val="'+esc(val)+'"><span class="ot">'+esc(label)+'</span><span class="fdd-radio"></span></button>';
+  }
+  var catFilterVal = "";
+  function renderCatFilter(){
+    document.getElementById("catFilterVal").textContent = catFilterVal || "All Categories";
+    var html = fddOptHTML("", "All Categories", catFilterVal === "");
+    CATS.forEach(function(c){ html += fddOptHTML(c, c, catFilterVal === c); });
+    var list = document.getElementById("catFilterList");
+    list.innerHTML = html;
+    list.querySelectorAll(".fdd-opt").forEach(function(b){
+      b.addEventListener("click", function(){
+        var v = b.getAttribute("data-val");
+        closeAllPanels();
+        if(v === catFilterVal){ renderCatFilter(); return; }
+        catFilterVal = v;
+        exitSelect();
+        var c = v || null;
+        cur = { view:"list", cat:c };
+        renderList(c);
+        updateHeader(cur);
+        history.replaceState({view:"list", cat:c, id:null}, "");
+      });
+    });
+  }
   /* Second Category filter: its options are the distinct secondCat values
      typed on titles in the form, scoped to the selected category ("All"
      first). Selecting one filters the list together with the Category
      filter; "All" leaves the list unfiltered by it. */
-  var secFilter = document.getElementById("secFilter");
   var secFilterVal = "";
   function secCatOptions(cat){
     var seen = {}, vals = [];
@@ -1065,18 +1114,25 @@
   function syncSecFilter(cat){
     var vals = secCatOptions(cat);
     if(vals.indexOf(secFilterVal) === -1) secFilterVal = "";
-    secFilter.innerHTML = '<option value="">All</option>' + vals.map(function(v){
-      return '<option value="'+esc(v)+'">'+esc(v)+'</option>';
-    }).join("");
-    secFilter.value = secFilterVal;
+    document.getElementById("secFilterVal").textContent = secFilterVal || "All";
+    var html = fddOptHTML("", "All", secFilterVal === "");
+    vals.forEach(function(v){ html += fddOptHTML(v, v, secFilterVal === v); });
+    var list = document.getElementById("secFilterList");
+    list.innerHTML = html;
+    list.querySelectorAll(".fdd-opt").forEach(function(b){
+      b.addEventListener("click", function(){
+        var v = b.getAttribute("data-val");
+        closeAllPanels();
+        if(v === secFilterVal){ syncSecFilter(cur.cat); return; }
+        exitSelect();
+        secFilterVal = v;
+        renderList(cur.cat);
+      });
+    });
   }
-  secFilter.addEventListener("change", function(){
-    exitSelect();
-    secFilterVal = this.value || "";
-    renderList(cur.cat);
-  });
   function renderList(cat){
-    catFilter.value = cat || "";
+    catFilterVal = cat || "";
+    renderCatFilter();
     syncSecFilter(cat);
     var items = titles.filter(function(t){
       return !t.rejected && !isTodo(t) && (!cat || t.category===cat)
@@ -1255,12 +1311,14 @@
     document.getElementById("dName").textContent = t.name;
     var rows = [
       ["Genre", t.genre], ["Channel", t.channel], ["Quality", t.quality],
-      ["Rating", t.rating, true], ["Duration", t.duration],
-      ["Category", t.category]
+      ["Rating", t.rating, true], ["Duration", t.duration]
     ];
+    var epN = parseInt(t.episodes, 10);
+    if(!isNaN(epN) && epN > 0) rows.push(["Episodes", String(epN)]);
+    rows.push(["Category", t.category]);
     if(String(t.secondCat || "").trim()) rows.push(["Second Category", t.secondCat, false, true]);
     rows.push(
-      ["Status", isTodo(t) ? "To Download" : "Downloaded"], ["Location", t.drive], ["MBs", fmtMBs(t)]
+      ["Status", isTodo(t) ? "To Download" : "Downloaded"], ["Location", t.drive], ["Size", fmtMBs(t)]
     );
     document.getElementById("dFields").innerHTML = rows.map(function(r){
       if(r[0]==="Channel" && r[1]){
@@ -1646,8 +1704,8 @@
   }
 
   /* panel open / close */
-  var PANELS = { genre:"genrePanel", channel:"channelPanel", qsrc:"qSrcPanel", qres:"qResPanel", qfmt:"qFmtPanel" };
-  var FIELDS = { genre:"genreField", channel:"channelField", qsrc:"qSrcField", qres:"qResField", qfmt:"qFmtField" };
+  var PANELS = { genre:"genrePanel", channel:"channelPanel", qsrc:"qSrcPanel", qres:"qResPanel", qfmt:"qFmtPanel", catf:"catFilterPanel", secf:"secFilterPanel" };
+  var FIELDS = { genre:"genreField", channel:"channelField", qsrc:"qSrcField", qres:"qResField", qfmt:"qFmtField", catf:"catFilterField", secf:"secFilterField" };
   function closePanel(k){
     document.getElementById(PANELS[k]).hidden = true;
     document.getElementById(FIELDS[k]).setAttribute("aria-expanded","false");
@@ -1682,19 +1740,29 @@
     if(/^\d+(\.\d+)?$/.test(v)) return v + "/10";
     return v;
   }
+  /* Season categories: their Duration is per episode, shown as "Hrs/epi". */
+  var SEASON_CATS = ["English Seasons","Indian Seasons","Turkish Seasons"];
+  function isSeasonCat(c){ return SEASON_CATS.indexOf(c) > -1; }
   /* Duration auto-format: "1:37" becomes "1:37 Hrs", a bare number ("10")
-     becomes "10 Hrs"; a value already containing "Hrs" stays as it is. */
-  function fmtDuration(v){
+     becomes "10 Hrs"; for a Seasons category the suffix is " Hrs/epi"
+     instead ("0:49 Hrs/epi"). A value already containing "Hrs" (with or
+     without "/epi") stays exactly as it is, so "/epi" is never doubled. */
+  function fmtDuration(v, cat){
     v = String(v == null ? "" : v).trim();
     if(!v) return "";
     if(/hrs/i.test(v)) return v;
-    if(/^\d+:\d{1,2}$/.test(v) || /^\d+(\.\d+)?$/.test(v)) return v + " Hrs";
+    if(/^\d+:\d{1,2}$/.test(v) || /^\d+(\.\d+)?$/.test(v)) return v + (isSeasonCat(cat) ? " Hrs/epi" : " Hrs");
     return v;
   }
-  /* The MBs field: the title's file size in MB, typed as a plain number. */
+  /* The Size field: the title's file size in MB, typed as a plain number. */
   function parseMBs(){
     var v = parseFloat(String(document.getElementById("fMBs").value).replace(/,/g, ""));
     return isNaN(v) ? null : v;
+  }
+  /* Episodes: optional whole-number count, stored per title (null when blank). */
+  function parseEpisodes(){
+    var v = parseInt(String(document.getElementById("fEpisodes").value).replace(/[^0-9]/g, ""), 10);
+    return (isNaN(v) || v <= 0) ? null : v;
   }
   var catSel = document.getElementById("fCat");
   catSel.innerHTML = CATS.map(function(c){ return '<option value="'+esc(c)+'">'+esc(c)+'</option>'; }).join("");
@@ -1717,6 +1785,7 @@
     document.getElementById("fStory").value = t ? (t.story||"") : "";
     formPoster = t ? (t.poster||"") : "";
     document.getElementById("fMBs").value = (t && t.mbs != null && !isNaN(parseFloat(t.mbs))) ? String(t.mbs) : "";
+    document.getElementById("fEpisodes").value = (t && t.episodes != null && !isNaN(parseInt(t.episodes, 10))) ? String(parseInt(t.episodes, 10)) : "";
     document.getElementById("fPoster").innerHTML = posterHTML(t);
     document.getElementById("btnFormDelete").style.display = t ? "" : "none";
   }
@@ -1730,7 +1799,7 @@
     posterTarget = "form"; document.getElementById("posterFile").click();
   });
   document.getElementById("fRating").addEventListener("blur", function(){ this.value = fmtRating(this.value); });
-  document.getElementById("fDuration").addEventListener("blur", function(){ this.value = fmtDuration(this.value); });
+  document.getElementById("fDuration").addEventListener("blur", function(){ this.value = fmtDuration(this.value, catSel.value); });
   var dupCb = null;
   function showDupWarning(existing, cb){
     document.getElementById("dupText").textContent = 'This title already exists: ' + existing.name + ' (' + existing.category + '). Do you still want to save it?';
@@ -1760,10 +1829,11 @@
       rating:fmtRating(document.getElementById("fRating").value),
       channel:channelValue(),
       quality:qualityValue(),
-      duration:fmtDuration(document.getElementById("fDuration").value),
+      duration:fmtDuration(document.getElementById("fDuration").value, catSel.value),
       drive:document.getElementById("fDrive").value.trim(),
       status:document.getElementById("fStatus").value,
       mbs:parseMBs(),
+      episodes:parseEpisodes(),
       story:document.getElementById("fStory").value.trim(),
       poster:formPoster
     };
@@ -1968,15 +2038,16 @@
     img.src = posterUrl;
   }
   /* OMDb Runtime is like "148 min" (or "N/A" for many series/dramas):
-     minutes become "H:MM Hrs" with zero-padded minutes. */
-  function omdbDurationText(runtime){
+     minutes become "H:MM Hrs" with zero-padded minutes — or "H:MM Hrs/epi"
+     when the form's Category is a Seasons category (per-episode runtime). */
+  function omdbDurationText(runtime, cat){
     if(!runtime || runtime === "N/A") return "";
     var m = /\d+/.exec(String(runtime));
     if(!m) return "";
     var mins = parseInt(m[0], 10);
     if(isNaN(mins) || mins <= 0) return "";
     var h = Math.floor(mins / 60), mm = mins % 60;
-    return h + ":" + (mm < 10 ? "0" : "") + mm + " Hrs";
+    return h + ":" + (mm < 10 ? "0" : "") + mm + (isSeasonCat(cat) ? " Hrs/epi" : " Hrs");
   }
   var omdbBusy = false;
   function pickOmdbResult(item, key){
@@ -2006,7 +2077,7 @@
         if(!isNaN(rv)) document.getElementById("fRating").value = rv.toFixed(1) + "/10";
       }
       if(durationEmpty){
-        var dt = omdbDurationText(d.Runtime);
+        var dt = omdbDurationText(d.Runtime, catSel.value);
         if(dt) document.getElementById("fDuration").value = dt;
       }
       /* 2) The pick is done: close the picker now, then attempt the poster
@@ -2076,7 +2147,7 @@
         titles = arr.filter(function(t){ return t && t.name && CATS.indexOf(t.category)>-1; }).map(function(t){
           return { id:t.id||uid(), name:String(t.name), category:t.category,
             genre:t.genre||"", rating:t.rating||"", channel:t.channel||"", quality:t.quality||"",
-            duration:t.duration||"", drive:t.drive||"", status:t.status==="todo" ? "todo" : "downloaded", mbs:(t.mbs!=null && !isNaN(parseFloat(t.mbs))) ? parseFloat(t.mbs) : null, story:t.story||"",
+            duration:t.duration||"", drive:t.drive||"", status:t.status==="todo" ? "todo" : "downloaded", mbs:(t.mbs!=null && !isNaN(parseFloat(t.mbs))) ? parseFloat(t.mbs) : null, episodes:(t.episodes!=null && !isNaN(parseInt(t.episodes, 10))) ? parseInt(t.episodes, 10) : null, story:t.story||"",
             poster:(typeof t.poster==="string" && /^data:image\/(jpeg|png|webp|gif);base64,/.test(t.poster)) ? t.poster : "",
             rejected:!!t.rejected };
         });
@@ -2394,8 +2465,10 @@
     else if(state.view==="pdf") title = "PDF Report";
     else if(state.view==="form") title = ""; /* form pages: header centre stays empty */
     else if(state.view==="detail"){
-      var t = state.id ? byId(state.id) : null;
-      title = t ? t.name : "Detail";
+      /* Detail page: header centre stays empty — the title name already
+         shows in full below the poster, and a second copy up here only
+         truncates ("Breaking Bad 2008 S.."). */
+      title = ""; sub = "";
     }
     document.getElementById("pageTitle").textContent = title;
     document.getElementById("pageSub").textContent = sub;
