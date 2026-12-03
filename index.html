@@ -900,7 +900,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.28</span>
+        <span class="sv">4.29</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -2520,7 +2520,16 @@
     "kurulus osman": "Establishment Osman",
     "muhtesem yuzyil": "Magnificent Century",
     "muhtesem yuzyil kosem": "Magnificent Century Kosem",
-    "dirilis ertugrul": "Ertugrul"
+    "dirilis ertugrul": "Ertugrul",
+    /* "Ertugrul Ghazi" / "Ertughral Ghazi" find NOTHING on OMDb: the
+       show is listed as "Resurrection: Ertugrul" — "Ghazi" is not in
+       its title at all, and "Ertughral" (with an h) is his spelling.
+       Searching "Ertugrul" finds it (all verified live). Without the
+       alias the suffix fallback drops to "Ghazi" and surfaces
+       unrelated films ("The Ghazi Attack", "Project Ghazi"). */
+    "ertugrul ghazi": "Ertugrul",
+    "ertughral ghazi": "Ertugrul",
+    "ertughral": "Ertugrul"
   };
   /* The ordered list of search terms for one typed name: the alias
      term first when the name has one, then the normalized name, each
@@ -2530,15 +2539,23 @@
      term that returns nothing is retried shorter. Retries stop at
      the last word; a lone leftover article/preposition ("The", "Of")
      is never searched on its own. */
+  /* Each term also carries its PARENT: null for a full term (the alias
+     term or the typed name itself), or the longer term a suffix retry
+     was cut from — startOmdbSearch uses it for the safety check in
+     suffixResultOk below. */
   function omdbSearchTerms(raw){
     var base = normalizeOmdbText(cleanOmdbQuery(raw));
     var terms = [];
-    function add(t){ if(t && terms.indexOf(t) === -1) terms.push(t); }
+    function add(t, parent){
+      if(!t) return;
+      for(var i = 0; i < terms.length; i++){ if(terms[i].term === t) return; }
+      terms.push({ term: t, parent: parent || null });
+    }
     function addSuffixes(t){
       var w = t.split(/\s+/).filter(function(x){ return !!x; });
       for(var i = 1; i < w.length; i++){
         if(w.length - i === 1 && /^(the|a|an|of|and|or|in|on|at|to|by|for)$/i.test(w[i])) break;
-        add(w.slice(i).join(" "));
+        add(w.slice(i).join(" "), t);
       }
     }
     var alias = OMDB_QUERY_ALIASES[base.toLowerCase()];
@@ -2546,6 +2563,36 @@
     add(base); addSuffixes(base);
     if(!terms.length) add(cleanOmdbQuery(raw));
     return terms;
+  }
+  /* Suffix-retry safety: a term cut down to a bare common word can
+     match films that have nothing to do with the typed name —
+     "Ertughral Ghazi" drops to "Ghazi", which OMDb answers with "The
+     Ghazi Attack" and "Project Ghazi", none of them Ertugrul. So a
+     suffix term's results count only when a title shares a meaningful
+     word (not an article/preposition) with the PARENT term beyond the
+     suffix words themselves, or matches at least two of the parent's
+     words — the full-phrase find still passes: "Meray Paas Tum Ho"
+     found via "Paas Tum Ho" shares Paas/Tum/Ho. A suffix term whose
+     results all fail is treated as no results and the search moves
+     on to the next term. */
+  var OMDB_STOPWORDS = { the:1, a:1, an:1, of:1, and:1, or:1, in:1, on:1, at:1, to:1, by:1, for:1 };
+  function meaningfulWords(s){
+    var seen = {}, out = [];
+    normalizeOmdbText(s).toLowerCase().split(/\s+/).forEach(function(w){
+      if(w && !OMDB_STOPWORDS[w] && !seen[w]){ seen[w] = 1; out.push(w); }
+    });
+    return out;
+  }
+  function suffixResultOk(item, parent, suffix){
+    var pw = meaningfulWords(parent), sw = meaningfulWords(suffix);
+    var shared = 0, beyond = false;
+    meaningfulWords(item && item.Title).forEach(function(w){
+      if(pw.indexOf(w) !== -1){
+        shared++;
+        if(sw.indexOf(w) === -1) beyond = true;
+      }
+    });
+    return beyond || shared >= 2;
   }
   function omdbFetch(url){
     return fetch(url).then(function(r){
@@ -3060,7 +3107,8 @@
       toast("No poster found for this name.");
     }
     function attempt(){
-      var term = terms[ti];
+      var term = terms[ti].term;
+      var termParent = terms[ti].parent;
       var url = "https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
         + "&s=" + encodeURIComponent(term)
         + (year && !yearTried ? "&y=" + encodeURIComponent(year) : "");
@@ -3077,6 +3125,13 @@
         var found = (data && data.Search ? data.Search : []).filter(function(x){
           return x && x.imdbID;
         });
+        /* Suffix-retry safety (see suffixResultOk): results of a term
+           cut from a longer name count only when they genuinely tie
+           back to that name — a bare-word suffix ("Ghazi") must not
+           surface unrelated titles. All rejected = no results. */
+        if(termParent){
+          found = found.filter(function(x){ return suffixResultOk(x, termParent, term); });
+        }
         if(!found.length){ advance(); return; }
         /* Name-keyed Auto Fetch: rank ALL results by how well their
            title matches the term that FOUND them (best first) — for
