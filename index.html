@@ -862,6 +862,18 @@
           <span class="hint" id="omdbKeyStatus" style="margin:0;"></span>
         </div>
       </div>
+      <h2 class="sec">Watchmode — Movie Channels</h2>
+      <div class="omdb-box">
+        <div class="fld">
+          <label for="watchmodeKeyInput">Watchmode API Key</label>
+          <input id="watchmodeKeyInput" type="password" placeholder="Paste your Watchmode API key" autocomplete="off" spellcheck="false" />
+        </div>
+        <p class="hint" style="margin:6px 2px 0;">Free key from api.watchmode.com — fills a movie's Channel (Netflix, Prime Video…) on Search Online when nothing else found it.</p>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:10px;">
+          <button type="button" class="btn primary" id="btnSaveWatchmodeKey" style="flex:none;min-width:110px;">Save Key</button>
+          <span class="hint" id="watchmodeKeyStatus" style="margin:0;"></span>
+        </div>
+      </div>
       <button class="setbtn" id="btnBackup">⬇️ Backup — Export JSON File</button>
       <button class="setbtn" id="btnRestore">⬆️ Restore — Import JSON File</button>
       <button class="setbtn" id="btnPdf">📄 Export as PDF</button>
@@ -886,7 +898,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.23</span>
+        <span class="sv">4.24</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -2443,6 +2455,33 @@
   });
   syncOmdbKeyUI();
 
+  /* ---------- Watchmode key (Settings) ----------
+     Same pattern as the OMDb key: HIS free Watchmode key, pasted in
+     Settings, under its OWN localStorage key — never in the titles
+     data, so Backup/Restore never carries it. It is sent only to
+     api.watchmode.com. No key is in the code. */
+  var WATCHMODE_KKEY = "titlevault-watchmode-key";
+  function getWatchmodeKey(){
+    try{ return (localStorage.getItem(WATCHMODE_KKEY) || "").trim(); }catch(e){ return ""; }
+  }
+  function syncWatchmodeKeyUI(){
+    var k = getWatchmodeKey();
+    var inp = document.getElementById("watchmodeKeyInput");
+    if(inp && inp.value !== k) inp.value = k;
+    var st = document.getElementById("watchmodeKeyStatus");
+    if(st) st.textContent = k ? "Key saved \u2713" : "No key saved yet.";
+  }
+  document.getElementById("btnSaveWatchmodeKey").addEventListener("click", function(){
+    var v = document.getElementById("watchmodeKeyInput").value.trim();
+    try{
+      if(v) localStorage.setItem(WATCHMODE_KKEY, v);
+      else localStorage.removeItem(WATCHMODE_KKEY);
+    }catch(e){}
+    syncWatchmodeKeyUI();
+    toast(v ? "Watchmode key saved \u2713" : "Watchmode key removed.");
+  });
+  syncWatchmodeKeyUI();
+
   /* Clean a typed title into an OMDb query: drop a 4-digit year and season
      markers, so "Money Heist 2018 S01" searches as "Money Heist". */
   function cleanOmdbQuery(raw){
@@ -2825,6 +2864,70 @@
     if(channelValue()) return;
     setChannelFromString(matchChannelList(name) || String(name).trim());
   }
+  /* Channel from Watchmode — needs HIS free Watchmode key (Settings).
+     The only channel source for MOVIES (TVMaze is TV-only), and a
+     fallback for series when TVMaze found nothing. Two calls, keyed
+     to the OMDb pick's imdbID so the match is the exact title, never
+     a lookalike:
+       1) GET /v1/search/?search_field=imdb_id&search_value=<imdbID>
+          -> title_results[0].id (the Watchmode title id);
+       2) GET /v1/title/<id>/sources/?regions=US,GB -> the streaming
+          sources; a subscription ("sub") source wins over rent/buy.
+     The source name is then mapped onto the Channel list (Watchmode
+     spellings differ: "AppleTV" -> "Apple TV+", "Max" -> "HBO Max");
+     a real name with no list entry goes in via Other, exactly like
+     the TVMaze path — a channel is never invented. done(null) on no
+     key, no imdbID, no match, no sources, or any failure: Channel
+     then stays empty for manual picking, and this fetch never
+     blocks the other fields. No key saved -> no call is made. */
+  var WATCHMODE_ALIASES = {
+    "appletv": "Apple TV+", "apple tv": "Apple TV+", "apple tv+": "Apple TV+",
+    "max": "HBO Max", "hbo": "HBO Max",
+    "amazon prime": "Amazon Prime Video", "prime video": "Amazon Prime Video",
+    "amazon": "Amazon Prime Video",
+    "disney plus": "Disney+", "disney+": "Disney+",
+    "paramount plus": "Paramount+", "paramount+": "Paramount+",
+    "netflix": "Netflix", "hulu": "Hulu", "peacock": "Peacock"
+  };
+  function fetchWatchmodeChannel(imdbID, done){
+    var wmKey = getWatchmodeKey();
+    if(!wmKey || !imdbID){ done(null); return; }
+    if(channelValue()){ done(null); return; }
+    var finished = false;
+    function finish(v){ if(!finished){ finished = true; done(v); } }
+    function wmFetch(url){
+      return fetch(url).then(function(r){
+        if(!r.ok) throw new Error("watchmode " + r.status);
+        return r.json();
+      });
+    }
+    wmFetch("https://api.watchmode.com/v1/search/?apiKey=" + encodeURIComponent(wmKey)
+      + "&search_field=imdb_id&search_value=" + encodeURIComponent(imdbID))
+    .then(function(data){
+      var res = (data && Array.isArray(data.title_results)) ? data.title_results : [];
+      var first = null;
+      res.forEach(function(t){ if(!first && t && t.id != null) first = t; });
+      if(!first){ finish(null); return; }
+      wmFetch("https://api.watchmode.com/v1/title/" + encodeURIComponent(first.id)
+        + "/sources/?apiKey=" + encodeURIComponent(wmKey) + "&regions=US,GB")
+      .then(function(sources){
+        if(!Array.isArray(sources) || !sources.length){ finish(null); return; }
+        var pick = null;
+        sources.forEach(function(s){ if(!pick && s && s.type === "sub" && s.name) pick = s; });
+        if(!pick) sources.forEach(function(s){ if(!pick && s && s.name) pick = s; });
+        if(!pick){ finish(null); return; }
+        var rawName = String(pick.name).trim();
+        var hit = matchChannelList(rawName);
+        if(!hit){
+          var alias = WATCHMODE_ALIASES[rawName.toLowerCase().replace(/\s+/g, " ")];
+          if(alias) hit = matchChannelList(alias) || alias;
+        }
+        finish(hit || rawName);
+      })
+      .catch(function(){ finish(null); });
+    })
+    .catch(function(){ finish(null); });
+  }
   /* Episodes fill from season data, checked at arrival time: only a
      still-empty field is filled, so a number he typed while the fetch
      was in flight is never replaced. */
@@ -2988,8 +3091,9 @@
     /* Snapshot which fields are empty BEFORE filling — a field he already
        typed in is never overwritten (the poster is the one exception).
        OMDb has no channel/watch-provider data, so Channel comes from
-       TVMaze instead — series picks only, fetched below after the
-       modal closes, and only while Channel is still empty. */
+       TVMaze (series picks) and Watchmode (movie picks, and series
+       picks TVMaze could not place) — fetched below after the modal
+       closes, and only while Channel is still empty. */
     var storyEmpty = !document.getElementById("fStory").value.trim();
     var genreEmpty = !genreValue();
     var ratingEmpty = !document.getElementById("fRating").value.trim();
@@ -3074,17 +3178,29 @@
           }
         });
       }
-      /* TVMaze channel fallback: SERIES picks only, and only when
-         Channel was empty at pick time. applyFetchedChannel re-checks
-         on arrival, so a channel he picked while this was in flight
-         is never replaced; no TVMaze show or no webChannel/network
-         leaves Channel empty for manual picking. Movies skip this
-         entirely — TVMaze is TV-only and a movie channel is never
-         guessed. This fetch never blocks the other fields. */
-      if(channelEmpty && (d.Type === "series" || item.Type === "series")){
-        fetchTvmazeChannel(rawName, item.imdbID, yrHint, function(chName){
-          applyFetchedChannel(chName);
-        });
+      /* Channel fallback, only when Channel was empty at pick time.
+         applyFetchedChannel re-checks on arrival, so a channel he
+         picked while a fetch was in flight is never replaced, and no
+         source anywhere leaves Channel empty for manual picking.
+         SERIES picks ask TVMaze first (the channel that made the
+         show); when TVMaze has nothing, Watchmode is asked next.
+         MOVIE picks skip TVMaze (it is TV-only) and ask Watchmode
+         directly — with no Watchmode key saved, no call is made and
+         the movie's Channel simply stays empty. These fetches never
+         block the other fields. */
+      if(channelEmpty){
+        if(d.Type === "series" || item.Type === "series"){
+          fetchTvmazeChannel(rawName, item.imdbID, yrHint, function(chName){
+            if(chName){ applyFetchedChannel(chName); return; }
+            fetchWatchmodeChannel(item.imdbID, function(wmName){
+              applyFetchedChannel(wmName);
+            });
+          });
+        }else{
+          fetchWatchmodeChannel(item.imdbID, function(wmName){
+            applyFetchedChannel(wmName);
+          });
+        }
       }
       function useSeriesPoster(){
         omdbPosterToData(seriesPoster, function(data){ finishPoster(data, hadSeriesPoster); });
