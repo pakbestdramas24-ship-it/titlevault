@@ -165,6 +165,25 @@
   #allTable .lrow .tname{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;}
   /* Category page: slim table header bar, like the form cells (~32px) */
   #listTable .lrow.lhead{min-height:32px;padding:5px 10px;font-size:12px;align-items:center;}
+  /* Sticky yellow header: on a long list (All Categories can hold
+     hundreds of titles) the header row (Name | Genre | Rating | Size)
+     stays pinned while the rows scroll underneath, so the columns are
+     always labelled. It pins directly below the TitleVault top bar,
+     which is itself sticky and 48px tall (8px + 38px + 2px) — top:48px
+     keeps the yellow row fully visible instead of sliding hidden
+     behind that bar. The background is the same solid gold as before,
+     so no row text shows through. The list tables need
+     overflow:visible: an overflow:hidden ancestor traps a sticky
+     child inside the table box and it would never stick. The header
+     keeps the table's rounded top corners itself, and the last row
+     keeps the rounded bottom corners. Same columns, widths and
+     alignment as the rows below — only the sticking is new. */
+  .ltable{overflow:visible;}
+  .ltable .lrow.lhead{
+    position:sticky;top:48px;z-index:15;
+    background:var(--gold);border-radius:9px 9px 0 0;
+  }
+  .ltable .lrow:last-child{border-radius:0 0 9px 9px;}
   /* bulk select (long-press): tick circle on each row, shown only while
      selection mode is on; the row shifts right to make room for it.
      Rows never select text or show the touch callout while held. */
@@ -900,7 +919,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.32</span>
+        <span class="sv">4.33</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
