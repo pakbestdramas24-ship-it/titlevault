@@ -851,7 +851,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.15</span>
+        <span class="sv">4.16</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1037,6 +1037,31 @@
   function isTodo(t){ return !!t && t.status === "todo"; }
   function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
   function uid(){ return "t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+  /* Natural A–Z sort for every title list: case-insensitive, and numbers
+     compared NUMERICALLY (not as text), so seasons of the same show stay
+     together one below the other in season order — "… S01", "… S02", …
+     "… S10" (S2 before S10, never S10 before S2) — and numbered titles
+     like "Fighters 1, 2, 10" order correctly too. Intl.Collator with
+     numeric:true gives exactly this; the manual chunk fallback covers
+     any browser without it. */
+  var nameCollator = null;
+  try{ nameCollator = new Intl.Collator(undefined, { sensitivity:"base", numeric:true }); }catch(e){ nameCollator = null; }
+  function naturalCompare(a, b){
+    a = String(a == null ? "" : a); b = String(b == null ? "" : b);
+    if(nameCollator) return nameCollator.compare(a, b);
+    var ax = a.toLowerCase().split(/(\d+)/), bx = b.toLowerCase().split(/(\d+)/);
+    var n = Math.max(ax.length, bx.length);
+    for(var i = 0; i < n; i++){
+      if(ax[i] === undefined) return -1;
+      if(bx[i] === undefined) return 1;
+      if(ax[i] === bx[i]) continue;
+      var an = /^\d+$/.test(ax[i]), bn = /^\d+$/.test(bx[i]);
+      if(an && bn){ var d = parseInt(ax[i], 10) - parseInt(bx[i], 10); if(d) return d < 0 ? -1 : 1; continue; }
+      return ax[i] < bx[i] ? -1 : 1;
+    }
+    return 0;
+  }
+  function byName(a, b){ return naturalCompare(a && a.name, b && b.name); }
 
   var toastEl = document.getElementById("toast"), toastT=null;
   function toast(msg){ toastEl.textContent=msg; toastEl.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(function(){toastEl.classList.remove("show");},2200); }
@@ -1215,7 +1240,7 @@
       var v = String(t.secondCat || "").trim();
       if(v && !seen[v]){ seen[v] = 1; vals.push(v); }
     });
-    vals.sort(function(a,b){ return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
+    vals.sort(naturalCompare);
     return vals;
   }
   function syncSecFilter(cat){
@@ -1245,7 +1270,9 @@
       return !t.rejected && !isTodo(t) && (!cat || t.category===cat)
         && (!secFilterVal || String(t.secondCat || "").trim() === secFilterVal);
     });
-    items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+    /* A–Z natural order AFTER filtering: seasons of one show stay
+       together, in numeric season order (S01, S02, …, S10). */
+    items.sort(byName);
     var lt = document.getElementById("listTable");
     if(!items.length){
       lt.innerHTML = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span style="text-align:right">Size</span></div><div class="empty">No titles yet.</div>';
@@ -1282,7 +1309,7 @@
   /* ---------- to-download list (the Dashboard "List" row) ---------- */
   function renderAllList(){
     var items = titles.filter(function(t){ return isTodo(t) && !t.rejected; });
-    items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+    items.sort(byName);
     var lt = document.getElementById("allTable");
     if(!items.length){
       lt.innerHTML = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span style="text-align:right">Size</span></div><div class="empty">No titles to download.</div>';
@@ -1387,7 +1414,7 @@
   /* ---------- rejected ---------- */
   function renderRejected(){
     var items = titles.filter(function(t){ return t.rejected; });
-    items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+    items.sort(byName);
     var el = document.getElementById("rejList");
     if(!items.length){ el.innerHTML = '<div class="empty">No rejected titles.</div>'; return; }
     el.innerHTML = items.map(function(t){
@@ -2676,7 +2703,7 @@
     var box = document.getElementById("searchResults");
     if(!q){ box.innerHTML = '<div class="empty">Type a name to search all categories.</div>'; return; }
     var res = titles.filter(function(t){ return !t.rejected && t.name.toLowerCase().indexOf(q) > -1; });
-    res.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+    res.sort(byName);
     if(!res.length){ box.innerHTML = '<div class="empty">No results found.</div>'; return; }
     box.innerHTML = res.map(function(t){
       return '<div class="scard" data-id="'+t.id+'" role="button" tabindex="0"><div class="sn">'+esc(t.name)+'</div><div class="sm">'+esc(t.category)+(t.rating?' · <span class="r">'+esc(t.rating)+'</span>':'')+'</div></div>';
@@ -2750,7 +2777,7 @@
     var out = [];
     cats.forEach(function(c){
       var items = titles.filter(function(t){ return t.category===c && !t.rejected && !isTodo(t); });
-      items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+      items.sort(byName);
       if(items.length) out.push({cat:c, items:items});
     });
     return out;
