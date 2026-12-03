@@ -803,7 +803,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.10</span>
+        <span class="sv">4.11</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1098,7 +1098,7 @@
   }
   function gbText(mb){ var g = fmtGB(mb); return g === "0" ? "0 GB" : g; }
   function renderDashboard(){
-    var html = '<div class="drow dhead"><span class="nm">Detail</span><span class="qty">Quantity</span><span class="gbs">GBs</span></div>';
+    var html = '<div class="drow dhead"><span class="nm">Detail</span><span class="qty">Quantity</span><span class="gbs">Size</span></div>';
     var total = 0, totalMB = 0;
     CATS.forEach(function(c){
       var n = count(c); total += n;
@@ -1198,10 +1198,10 @@
     items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
     var lt = document.getElementById("listTable");
     if(!items.length){
-      lt.innerHTML = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span style="text-align:right">GBs</span></div><div class="empty">No titles yet.</div>';
+      lt.innerHTML = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span style="text-align:right">Size</span></div><div class="empty">No titles yet.</div>';
       return;
     }
-    var html = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span style="text-align:right">GBs</span></div>';
+    var html = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span style="text-align:right">Size</span></div>';
     items.forEach(function(t){
       html += '<div class="lrow" data-id="'+t.id+'" role="button" tabindex="0"><span class="tname">'+esc(t.name)+'</span><span class="cell">'+esc(t.genre||"—")+'</span><span class="cell r">'+esc(t.rating||"—")+'</span><span class="cell gbs">'+esc(fmtGB(titleMB(t)))+'</span></div>';
     });
@@ -1235,10 +1235,10 @@
     items.sort(function(a,b){ return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
     var lt = document.getElementById("allTable");
     if(!items.length){
-      lt.innerHTML = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span style="text-align:right">GBs</span></div><div class="empty">No titles to download.</div>';
+      lt.innerHTML = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span style="text-align:right">Size</span></div><div class="empty">No titles to download.</div>';
       return;
     }
-    var html = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span style="text-align:right">GBs</span></div>';
+    var html = '<div class="lrow lhead"><span>Name</span><span>Genre</span><span>Rating</span><span style="text-align:right">Size</span></div>';
     items.forEach(function(t){
       html += '<div class="lrow" data-id="'+t.id+'" role="button" tabindex="0"><span class="tname">'+esc(t.name)+'</span><span class="cell">'+esc(t.genre||"—")+'</span><span class="cell r">'+esc(t.rating||"—")+'</span><span class="cell gbs">'+esc(fmtGB(titleMB(t)))+'</span></div>';
     });
@@ -2563,7 +2563,7 @@
       html += '<div class="pempty">No titles found.</div>';
     }else{
       html += '<table class="ptable"><colgroup><col style="width:29%"><col style="width:20%"><col style="width:16%"><col style="width:14%"><col style="width:21%"></colgroup>'
-        + '<thead><tr><th>Name</th><th>Genre</th><th>Rating</th><th>GBs</th><th>Channel</th></tr></thead><tbody>';
+        + '<thead><tr><th>Name</th><th>Genre</th><th>Rating</th><th>Size</th><th>Channel</th></tr></thead><tbody>';
       groups.forEach(function(g){
         if(!sel) html += '<tr class="pg-row"><td colspan="5">'+esc(g.cat)+' ('+g.items.length+')</td></tr>';
         g.items.forEach(function(t, i){
@@ -2600,7 +2600,7 @@
     var doc = new window.jspdf.jsPDF({ unit:"mm", format:"a4" });
     var M = 14, PW = 210, PH = 297, W = PW - M*2, BOT = PH - M;
     var COLS = [62, 38, 22, 22, 38]; /* Name | Genre | Rating | GBs | Channel = 182mm */
-    var HEADS = ["Name", "Genre", "Rating", "GBs", "Channel"];
+    var HEADS = ["Name", "Genre", "Rating", "Size", "Channel"];
     var LINE = 4.3, y = 16, x, i, j;
 
     /* title block */
