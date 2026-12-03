@@ -273,13 +273,21 @@
   .form{display:flex;flex-direction:column;gap:4px;}
   #view-form h1.page{margin:0 2px 4px;font-size:18px;}
   #view-form .btnrow{gap:6px;}
-  #view-form .btnrow .btn{min-height:34px;padding:4px 8px;font-size:14px;}
+  #view-form .btnrow .btn{min-height:32px;padding:3px 8px;font-size:13px;}
   #view-form .fposter .btn{min-height:26px;padding:2px 8px;font-size:12.5px;flex:none;}
-  /* slim entry form: tight labels, ~32px fields, short story box */
+  /* compact entry form: ALL entry text inside the cells is 13px — the
+     same small size as the dropdown menu options — and every cell is
+     shorter to match (tight padding, 28px fields) so the whole form
+     takes less vertical length. Labels, poster and menus unchanged. */
+  #view-form form.form{gap:3px;}
   #view-form .fld label{margin:0 2px 1px;font-size:11px;}
-  #view-form .fld input,#view-form .fld select,#view-form .dd-field{min-height:32px;padding:3px 8px;font-size:14px;}
-  #view-form .fld textarea{min-height:38px;padding:4px 8px;font-size:14px;}
-  #view-form .qrow .dd-field{min-height:30px;padding:2px 6px;}
+  #view-form .fld input,#view-form .fld select,#view-form .dd-field{min-height:28px;padding:2px 7px;font-size:13px;line-height:1.25;}
+  #view-form .dd-val{font-size:13px;line-height:1.25;}
+  #view-form .fld textarea{min-height:32px;padding:3px 7px;font-size:13px;line-height:1.3;}
+  #view-form .qrow .dd-field{min-height:28px;padding:2px 6px;font-size:13px;}
+  /* dropdown PANEL internals stay exactly as they were (menus are the
+     13px / 30px-row reference) — only the closed cells shrink */
+  #view-form .dd-panel .dd-search input,#view-form .dd-panel .dd-other input{min-height:30px;padding:5px 8px;font-size:13px;line-height:1.25;}
   /* Poster row: thumbnail TOP-aligned directly under the "Poster" label,
      big enough that the clapperboard + "Movie Poster" text show in full
      (no edge clipping); the two action buttons sit slim beside it. */
@@ -803,7 +811,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.12</span>
+        <span class="sv">4.13</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
