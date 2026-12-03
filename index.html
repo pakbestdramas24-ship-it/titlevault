@@ -919,7 +919,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.34</span>
+        <span class="sv">4.35</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -2660,8 +2660,24 @@
     });
     return beyond || shared >= 2;
   }
+  /* Every API call (OMDb, TVMaze, Watchmode) goes through this
+     timeout wrapper: a stalled connection (dead Wi-Fi, a hung
+     server) must never leave the "Searching OMDb…" modal spinning
+     forever, and during a pick it must never leave the picker
+     wedged (the busy flag is only reset when the call settles).
+     After 20s the call fails exactly like a network error and the
+     existing error paths take over — error toast, modal close,
+     busy reset, and the fallbacks treating it as "no data". */
+  function fetchTimeout(url, ms){
+    return Promise.race([
+      fetch(url),
+      new Promise(function(resolve, reject){
+        setTimeout(function(){ reject(new Error("fetch timeout")); }, ms || 20000);
+      })
+    ]);
+  }
   function omdbFetch(url){
-    return fetch(url).then(function(r){
+    return fetchTimeout(url).then(function(r){
       if(!r.ok) throw new Error("omdb " + r.status);
       return r.json();
     });
@@ -2874,7 +2890,7 @@
     if(!cleanTitle){ done(null); return; }
     var finished = false;
     function finish(v){ if(!finished){ finished = true; done(v); } }
-    fetch("https://api.tvmaze.com/search/shows?q=" + encodeURIComponent(cleanTitle))
+    fetchTimeout("https://api.tvmaze.com/search/shows?q=" + encodeURIComponent(cleanTitle))
     .then(function(r){
       if(!r.ok) throw new Error("tvmaze " + r.status);
       return r.json();
@@ -2892,7 +2908,7 @@
       });
       var show = imdbMatch || exact || best;
       if(!show){ finish(null); return; }
-      fetch("https://api.tvmaze.com/shows/" + encodeURIComponent(show.id) + "/seasons")
+      fetchTimeout("https://api.tvmaze.com/shows/" + encodeURIComponent(show.id) + "/seasons")
       .then(function(r){
         if(!r.ok) throw new Error("tvmaze seasons " + r.status);
         return r.json();
@@ -2938,7 +2954,7 @@
     if(!cleanTitle){ done(null); return; }
     var finished = false;
     function finish(v){ if(!finished){ finished = true; done(v); } }
-    fetch("https://api.tvmaze.com/search/shows?q=" + encodeURIComponent(cleanTitle))
+    fetchTimeout("https://api.tvmaze.com/search/shows?q=" + encodeURIComponent(cleanTitle))
     .then(function(r){
       if(!r.ok) throw new Error("tvmaze " + r.status);
       return r.json();
@@ -2993,7 +3009,7 @@
     if(!cleanTitle){ done(null); return; }
     var finished = false;
     function finish(v){ if(!finished){ finished = true; done(v); } }
-    fetch("https://api.tvmaze.com/search/shows?q=" + encodeURIComponent(cleanTitle))
+    fetchTimeout("https://api.tvmaze.com/search/shows?q=" + encodeURIComponent(cleanTitle))
     .then(function(r){
       if(!r.ok) throw new Error("tvmaze " + r.status);
       return r.json();
@@ -3086,7 +3102,7 @@
     var finished = false;
     function finish(v){ if(!finished){ finished = true; done(v); } }
     function wmFetch(url){
-      return fetch(url).then(function(r){
+      return fetchTimeout(url).then(function(r){
         if(!r.ok) throw new Error("watchmode " + r.status);
         return r.json();
       });
