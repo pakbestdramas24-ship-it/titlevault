@@ -919,7 +919,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.33</span>
+        <span class="sv">4.34</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1900,8 +1900,8 @@
   /* ---------- languages (multi) / download websites (single) ----------
      Languages works like Genre: several picks stay ticked, plus an
      Other box for anything not in the list. It is stored per title as
-     an ARRAY (languages) and auto-filled from OMDb's Language field on
-     a Search Online pick — only while the cell is still empty.
+     an ARRAY (languages). It is NEVER auto-filled — he selects it
+     himself; Search Online leaves the field exactly as he left it.
      Download Websites works like Channel: ONE pick (or an Other text),
      stored as downloadSite. OMDb/TVMaze have no download-source data,
      so it is never auto-filled — manual selection only. */
@@ -1946,9 +1946,9 @@
     inp.hidden = !langOtherOpen;
     if(inp.value !== langCustom) inp.value = langCustom;
   }
-  /* Accepts the stored array, a saved string, or OMDb's comma-separated
-     Language field ("English, Hindi"). A name matching the list (any
-     case) ticks that language; anything else goes through Other. */
+  /* Accepts the stored array or a saved comma-separated string
+     ("English, Hindi"). A name matching the list (any case) ticks
+     that language; anything else goes through Other. */
   function setLangFromValue(v){
     langSel = []; langCustom = ""; langOtherOpen = false;
     var parts = [];
@@ -3432,7 +3432,6 @@
     var ratingEmpty = !document.getElementById("fRating").value.trim();
     var durationEmpty = !document.getElementById("fDuration").value.trim();
     var episodesEmpty = !document.getElementById("fEpisodes").value.trim();
-    var langEmpty = !languagesArray().length;
     var channelEmpty = !channelValue();
     var rawName = document.getElementById("fName").value;
     omdbFetch("https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
@@ -3446,13 +3445,10 @@
       if(genreEmpty && d.Genre && d.Genre !== "N/A"){
         setGenreFromString(d.Genre);
       }
-      /* Languages: OMDb's Language field is comma-separated ("English,
-         Hindi") — split it and tick the matching languages (anything not
-         in the list goes through Other). Only while the cell is empty,
-         exactly like Genre/Rating/Duration. */
-      if(langEmpty && d.Language && d.Language !== "N/A"){
-        setLangFromValue(d.Language);
-      }
+      /* Languages is NEVER auto-filled: he selects it himself, so the
+         field stays exactly as he left it. (OMDb's Language value is
+         still read internally by the category-aware ranking above —
+         it only guides which title is picked, never the form field.) */
       if(ratingEmpty && d.imdbRating && d.imdbRating !== "N/A"){
         var rv = parseFloat(d.imdbRating);
         if(!isNaN(rv)) document.getElementById("fRating").value = rv.toFixed(1) + "/10";
