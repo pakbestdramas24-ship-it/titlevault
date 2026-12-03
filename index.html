@@ -306,7 +306,9 @@
   .form-row.ratio-row .fld.episodes-f{flex:0 0 62px;}
   .form-row.ratio-row .fld.status-f{flex:1.5;}
   .form-row.ratio-row .fld label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;min-height:14px;}
-  #view-form #fStatus{font-size:13px;padding-left:6px;padding-right:2px;}
+  #view-form .status-f .dd-field{padding-left:6px;padding-right:2px;}
+  .form-row.ratio-row .dd-val{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .form-row.cat-row .dd-val{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   #view-form #fRating{font-size:13px;}
   /* every form label stays on one line so rows never go uneven */
   #view-form .fld label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -597,12 +599,17 @@
         </div>
         <div class="form-row cat-row">
           <div class="fld cat-main">
-            <label for="fCat">Category</label>
-            <select id="fCat"></select>
+            <label>Category</label>
+            <div class="dd" id="ddFCat">
+              <button type="button" class="dd-field" id="fCatField" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val ph" id="fCatVal">Select category</span><span class="dd-caret">▾</span></button>
+              <div class="dd-panel" id="fCatPanel" hidden>
+                <div id="fCatList"></div>
+              </div>
+            </div>
           </div>
           <div class="fld cat-second">
             <label for="fSecondCat">Second Category <span class="opt-suffix">(optional)</span></label>
-            <input id="fSecondCat" type="text" placeholder="e.g. Comedy" />
+            <input id="fSecondCat" type="text" placeholder="" />
           </div>
         </div>
         <div class="form-row ratio-row">
@@ -615,12 +622,13 @@
             <input id="fEpisodes" type="number" inputmode="numeric" min="0" step="1" placeholder="13" />
           </div>
           <div class="fld status-f">
-            <label for="fStatus">Status</label>
-            <select id="fStatus">
-              <option value="downloaded">Downloaded</option>
-              <option value="todo">To Download</option>
-              <option value="rejected">Rejected</option>
-            </select>
+            <label>Status</label>
+            <div class="dd" id="ddFStatus">
+              <button type="button" class="dd-field" id="fStatusField" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val ph" id="fStatusVal">Select status</span><span class="dd-caret">▾</span></button>
+              <div class="dd-panel" id="fStatusPanel" hidden>
+                <div id="fStatusList"></div>
+              </div>
+            </div>
           </div>
         </div>
         <div class="form-row">
@@ -634,7 +642,7 @@
           </div>
           <div class="fld">
             <label for="fDrive">Location</label>
-            <input id="fDrive" type="text" placeholder="e.g. Drive 1" />
+            <input id="fDrive" type="text" placeholder="" />
           </div>
         </div>
         <div class="form-row">
@@ -779,7 +787,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.5</span>
+        <span class="sv">4.6</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -793,8 +801,13 @@
     <section class="view" id="view-pdf">
       <h1 class="page">PDF Report</h1>
       <div class="fld">
-        <label for="pdfCat">Category</label>
-        <select id="pdfCat"></select>
+        <label>Category</label>
+        <div class="dd" id="ddPdfCat">
+          <button type="button" class="dd-field" id="pdfCatField" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val" id="pdfCatVal">All Categories</span><span class="dd-caret">▾</span></button>
+          <div class="dd-panel" id="pdfCatPanel" hidden>
+            <div id="pdfCatList"></div>
+          </div>
+        </div>
       </div>
       <div class="paper" id="pdfPaper"></div>
       <div class="btnrow">
@@ -888,8 +901,13 @@
           <input id="pmConf" type="password" inputmode="numeric" maxlength="4" placeholder="Repeat PIN" />
         </div>
         <div class="fld" id="pmQWrap">
-          <label for="pmQuestion">Security question (for Forgot PIN)</label>
-          <select id="pmQuestion"></select>
+          <label>Security question (for Forgot PIN)</label>
+          <div class="dd" id="ddPmQ">
+            <button type="button" class="dd-field" id="pmQField" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val" id="pmQVal"></span><span class="dd-caret">▾</span></button>
+            <div class="dd-panel" id="pmQPanel" hidden>
+              <div id="pmQList"></div>
+            </div>
+          </div>
         </div>
         <div class="fld" id="pmAWrap">
           <label for="pmAnswer">Answer</label>
@@ -1727,8 +1745,8 @@
   }
 
   /* panel open / close */
-  var PANELS = { genre:"genrePanel", channel:"channelPanel", qsrc:"qSrcPanel", qres:"qResPanel", qfmt:"qFmtPanel", catf:"catFilterPanel", secf:"secFilterPanel" };
-  var FIELDS = { genre:"genreField", channel:"channelField", qsrc:"qSrcField", qres:"qResField", qfmt:"qFmtField", catf:"catFilterField", secf:"secFilterField" };
+  var PANELS = { genre:"genrePanel", channel:"channelPanel", qsrc:"qSrcPanel", qres:"qResPanel", qfmt:"qFmtPanel", catf:"catFilterPanel", secf:"secFilterPanel", fcat:"fCatPanel", fstatus:"fStatusPanel", pdfcat:"pdfCatPanel", pmq:"pmQPanel" };
+  var FIELDS = { genre:"genreField", channel:"channelField", qsrc:"qSrcField", qres:"qResField", qfmt:"qFmtField", catf:"catFilterField", secf:"secFilterField", fcat:"fCatField", fstatus:"fStatusField", pdfcat:"pdfCatField", pmq:"pmQField" };
   function closePanel(k){
     document.getElementById(PANELS[k]).hidden = true;
     document.getElementById(FIELDS[k]).setAttribute("aria-expanded","false");
@@ -1787,20 +1805,54 @@
     var v = parseInt(String(document.getElementById("fEpisodes").value).replace(/[^0-9]/g, ""), 10);
     return (isNaN(v) || v <= 0) ? null : v;
   }
-  var catSel = document.getElementById("fCat");
-  catSel.innerHTML = CATS.map(function(c){ return '<option value="'+esc(c)+'">'+esc(c)+'</option>'; }).join("");
+  /* Form Category + Status are CUSTOM compact dropdowns (same smart
+     style as Genre / Channel / Quality and the Category-page filters:
+     30px rows, 13px text, radio circle on the right) — never the phone
+     OS's big native popup. Their values live in these two variables;
+     "" means nothing picked yet (the new form starts empty). */
+  var formCat = "";
+  var formStatus = "";
+  var STATUS_OPTS = [
+    { v:"downloaded", label:"Downloaded" },
+    { v:"todo", label:"To Download" },
+    { v:"rejected", label:"Rejected" }
+  ];
+  function statusLabel(v){
+    for(var i = 0; i < STATUS_OPTS.length; i++){ if(STATUS_OPTS[i].v === v) return STATUS_OPTS[i].label; }
+    return "";
+  }
+  function radioOptHTML(name, value, selected){
+    return '<button type="button" class="dd-opt fdd-opt'+(selected?' selected':'')+'" data-val="'+esc(value)+'"><span class="ot">'+esc(name)+'</span><span class="fdd-radio"></span></button>';
+  }
+  function renderFCat(){
+    setFieldVal("fCatVal", formCat, "Select category");
+    var list = document.getElementById("fCatList");
+    list.innerHTML = CATS.map(function(c){ return radioOptHTML(c, c, formCat === c); }).join("");
+    bindOpts(list, function(o){ formCat = o; renderFCat(); closePanel("fcat"); });
+  }
+  function renderFStatus(){
+    setFieldVal("fStatusVal", statusLabel(formStatus), "Select status");
+    var list = document.getElementById("fStatusList");
+    list.innerHTML = STATUS_OPTS.map(function(o){ return radioOptHTML(o.label, o.v, formStatus === o.v); }).join("");
+    bindOpts(list, function(o){ formStatus = o; renderFStatus(); closePanel("fstatus"); });
+  }
 
   function renderForm(state){
     formId = state.id || null;
     var t = formId ? byId(formId) : null;
     document.getElementById("formTitle").textContent = t ? "Edit Title" : "Add Title";
     document.getElementById("fName").value = t ? t.name : "";
-    catSel.value = t ? t.category : (state.cat || CATS[0]);
+    /* NEW form starts EMPTY (his rule): Category, Second Category,
+       Status and Location show no pre-selected / default value — he
+       picks them himself. The Edit form still shows the saved values. */
+    formCat = t ? t.category : "";
+    renderFCat();
     document.getElementById("fSecondCat").value = t ? (t.secondCat||"") : "";
     /* A Rejected title shows "Rejected" here; Downloaded / To Download
        reflect its download status. Saving maps back onto the same two
        stored fields the Detail page buttons use (status + rejected). */
-    document.getElementById("fStatus").value = (t && t.rejected) ? "rejected" : (isTodo(t) ? "todo" : "downloaded");
+    formStatus = t ? ((t.rejected) ? "rejected" : (isTodo(t) ? "todo" : "downloaded")) : "";
+    renderFStatus();
     closeAllPanels();
     setGenreFromString(t ? (t.genre||"") : "");
     document.getElementById("fRating").value = t ? (t.rating||"") : "";
@@ -1825,7 +1877,7 @@
     posterTarget = "form"; document.getElementById("posterFile").click();
   });
   document.getElementById("fRating").addEventListener("blur", function(){ this.value = fmtRating(this.value); });
-  document.getElementById("fDuration").addEventListener("blur", function(){ this.value = fmtDuration(this.value, catSel.value); });
+  document.getElementById("fDuration").addEventListener("blur", function(){ this.value = fmtDuration(this.value, formCat); });
   var dupCb = null;
   function showDupWarning(existing, cb){
     document.getElementById("dupText").textContent = 'This title already exists: ' + existing.name + ' (' + existing.category + '). Do you still want to save it?';
@@ -1848,20 +1900,24 @@
     e.preventDefault();
     var name = document.getElementById("fName").value.trim();
     if(!name){ toast("Please enter a name."); document.getElementById("fName").focus(); return; }
+    /* Category and Status start empty in the new form, so ask him to
+       pick them instead of silently saving a default. */
+    if(!formCat){ toast("Please select a category."); document.getElementById("fCatField").focus(); return; }
+    if(!formStatus){ toast("Please select a status."); document.getElementById("fStatusField").focus(); return; }
     /* Status dropdown: "Rejected" is the third state, stored exactly like
        the Detail page's Mark as Rejected — the rejected flag goes on and
        the title leaves the category lists, Total and PDF. The download
        status underneath is kept, so restoring (picking Downloaded or
        To Download for a Rejected title) brings it back as it was. */
-    var statusVal = document.getElementById("fStatus").value;
+    var statusVal = formStatus;
     var data = {
-      name:name, category:catSel.value,
+      name:name, category:formCat,
       secondCat:document.getElementById("fSecondCat").value.trim(),
       genre:genreValue(),
       rating:fmtRating(document.getElementById("fRating").value),
       channel:channelValue(),
       quality:qualityValue(),
-      duration:fmtDuration(document.getElementById("fDuration").value, catSel.value),
+      duration:fmtDuration(document.getElementById("fDuration").value, formCat),
       drive:document.getElementById("fDrive").value.trim(),
       mbs:parseMBs(),
       episodes:parseEpisodes(),
@@ -1992,13 +2048,14 @@
     var m = /\b((?:19|20)\d{2})\b/.exec(String(raw == null ? "" : raw));
     return m ? m[1] : null;
   }
-  /* Season endpoint data: OMDb's title lookup has no episode count and
-     only the generic series poster, so ask its Season endpoint
-     (?t=<clean title>&Season=<n>) ONCE and hand back BOTH the episode
-     count and that season's own Poster. done(null) when there is no
-     season marker or the fetch fails — callers then fall back to the
-     series poster and leave Episodes empty; a Season failure never
-     blocks or reverts the storyline / genre / rating / duration fill. */
+  /* Season endpoint data: OMDb's title lookup has no episode count,
+     so ask its Season endpoint (?t=<clean title>&Season=<n>) for the
+     EPISODE COUNT only. That endpoint returns NO Poster field at all
+     (verified: Breaking Bad Season 1 has no Poster), so the season
+     poster comes from TVMaze instead (fetchTvmazeSeasonPoster below).
+     done(null) when there is no season marker or the fetch fails —
+     Episodes is then left empty; a Season failure never blocks or
+     reverts the storyline / genre / rating / duration fill. */
   function fetchSeasonData(key, rawName, done){
     var season = parseSeasonFromName(rawName);
     if(season === null){ done(null); return; }
@@ -2014,6 +2071,64 @@
         poster: (sd.Poster && sd.Poster !== "N/A") ? sd.Poster : null
       });
     }).catch(function(){ done(null); });
+  }
+  /* Season poster from TVMaze — FREE, no API key. OMDb's Season
+     endpoint has no poster, so for a name with a season marker
+     (S01…S08) the season's own poster comes from here:
+       1) search https://api.tvmaze.com/search/shows?q=<clean title>
+          and pick the best-matching show — an exact name match wins,
+          otherwise the highest search score (that is how "Money
+          Heist" lands on "La Casa de Papel" and "Ertugrul" on
+          "Diriliş Ertuğrul");
+       2) fetch https://api.tvmaze.com/shows/<id>/seasons and take the
+          matching season number's image (original, else medium).
+     done(null) on no marker, no match, no season image, or any fetch
+     failure — the caller then falls back to the OMDb series poster,
+     and the text fields are never blocked either way. */
+  function normShowName(s){
+    return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]+/gi, " ").trim();
+  }
+  function fetchTvmazeSeasonPoster(rawName, done){
+    var season = parseSeasonFromName(rawName);
+    if(season === null){ done(null); return; }
+    var cleanTitle = cleanOmdbQuery(rawName);
+    if(!cleanTitle){ done(null); return; }
+    var finished = false;
+    function finish(v){ if(!finished){ finished = true; done(v); } }
+    fetch("https://api.tvmaze.com/search/shows?q=" + encodeURIComponent(cleanTitle))
+    .then(function(r){
+      if(!r.ok) throw new Error("tvmaze " + r.status);
+      return r.json();
+    })
+    .then(function(results){
+      if(!Array.isArray(results) || !results.length){ finish(null); return; }
+      var target = normShowName(cleanTitle);
+      var exact = null, best = null, bestScore = -Infinity;
+      results.forEach(function(en){
+        if(!en || !en.show || !en.show.id) return;
+        if(!exact && normShowName(en.show.name) === target) exact = en.show;
+        var sc = (typeof en.score === "number") ? en.score : 0;
+        if(sc > bestScore){ bestScore = sc; best = en.show; }
+      });
+      var show = exact || best;
+      if(!show){ finish(null); return; }
+      fetch("https://api.tvmaze.com/shows/" + encodeURIComponent(show.id) + "/seasons")
+      .then(function(r){
+        if(!r.ok) throw new Error("tvmaze seasons " + r.status);
+        return r.json();
+      })
+      .then(function(seasons){
+        if(!Array.isArray(seasons)){ finish(null); return; }
+        var match = null;
+        seasons.forEach(function(s){
+          if(s && parseInt(s.number, 10) === season) match = s;
+        });
+        var img = (match && match.image) ? (match.image.original || match.image.medium || null) : null;
+        finish(img);
+      })
+      .catch(function(){ finish(null); });
+    })
+    .catch(function(){ finish(null); });
   }
   /* Episodes fill from season data, checked at arrival time: only a
      still-empty field is filled, so a number he typed while the fetch
@@ -2182,7 +2297,7 @@
         if(!isNaN(rv)) document.getElementById("fRating").value = rv.toFixed(1) + "/10";
       }
       if(durationEmpty){
-        var dt = omdbDurationText(d.Runtime, catSel.value);
+        var dt = omdbDurationText(d.Runtime, formCat);
         if(dt) document.getElementById("fDuration").value = dt;
       }
       /* 2) The pick is done: close the picker now, then sort out the
@@ -2210,10 +2325,11 @@
         omdbPosterToData(seriesPoster, function(data){ finishPoster(data, hadSeriesPoster); });
       }
       /* Season poster: when the name carries a season marker (S01…S08),
-         the poster must be THAT season's poster, taken from the Season
-         endpoint — the same single call that yields the episode count
-         (Episodes fill rides along, only when the field was empty). A
-         missing / "N/A" season poster, a failed Season fetch, or a
+         the poster must be THAT season's poster. OMDb's Season
+         endpoint returns no poster at all, so the season poster comes
+         from TVMaze (free, no key); the OMDb Season call still runs
+         alongside it for the episode count (Episodes fill, only when
+         the field was empty). No TVMaze match, no season image, or a
          failed season-poster download all fall back to the series
          poster from the title lookup. No season marker (a movie) uses
          the title poster directly — already pinned to the exact
@@ -2221,8 +2337,10 @@
       if(parseSeasonFromName(rawName) !== null){
         fetchSeasonData(key, rawName, function(sd){
           if(episodesEmpty) applySeasonEpisodes(sd);
-          if(sd && sd.poster){
-            omdbPosterToData(sd.poster, function(data){
+        });
+        fetchTvmazeSeasonPoster(rawName, function(tvPoster){
+          if(tvPoster){
+            omdbPosterToData(tvPoster, function(data){
               if(data) finishPoster(data, true);
               else useSeriesPoster();
             });
@@ -2295,17 +2413,26 @@
   });
 
   /* ---------- pdf report ---------- */
-  var pdfSel = document.getElementById("pdfCat");
-  pdfSel.innerHTML = '<option value="">All Categories</option>' + CATS.map(function(c){
-    return '<option value="'+esc(c)+'">'+esc(c)+'</option>';
-  }).join("");
+  /* PDF Category is the same compact custom dropdown as every other
+     menu (30px rows, 13px text, radio on the right); "" = All. */
+  var pdfSelVal = "";
+  function renderPdfCat(){
+    setFieldVal("pdfCatVal", pdfSelVal || "All Categories", "All Categories");
+    var list = document.getElementById("pdfCatList");
+    list.innerHTML = radioOptHTML("All Categories", "", pdfSelVal === "")
+      + CATS.map(function(c){ return radioOptHTML(c, c, pdfSelVal === c); }).join("");
+    bindOpts(list, function(o){
+      pdfSelVal = o; renderPdfCat(); closePanel("pdfcat"); renderPdfPreview();
+    });
+  }
+  renderPdfCat();
   var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   var pdfStamp = "", pdfStampFile = "";
   function pad2(n){ return (n<10?"0":"")+n; }
   /* Active titles only (Rejected excluded), grouped by category, name-sorted —
      exactly what the preview shows and the downloaded PDF contains. */
   function pdfGroups(){
-    var sel = pdfSel.value;
+    var sel = pdfSelVal;
     var cats = sel ? [sel] : CATS;
     var out = [];
     cats.forEach(function(c){
@@ -2384,7 +2511,7 @@
     renderPdfPreview();
   }
   function renderPdfPreview(){
-    var sel = pdfSel.value;
+    var sel = pdfSelVal;
     var groups = pdfGroups();
     var total = pdfTotal(groups);
     prepPdfLogos(groups);
@@ -2408,7 +2535,6 @@
     html += '<div class="ptot">Total: '+total+' titles</div>';
     document.getElementById("pdfPaper").innerHTML = html;
   }
-  pdfSel.addEventListener("change", renderPdfPreview);
   document.getElementById("btnPdf").addEventListener("click", function(){ go({view:"pdf"}); });
 
   document.getElementById("btnDownloadPdf").addEventListener("click", function(){
@@ -2416,7 +2542,7 @@
       toast("PDF tool is still loading — check your internet and try again.");
       return;
     }
-    var sel = pdfSel.value;
+    var sel = pdfSelVal;
     var groups = pdfGroups();
     var total = pdfTotal(groups);
     prepPdfLogos(groups);
@@ -2646,9 +2772,17 @@
   function validPin(v){ return /^\d{4}$/.test(v); }
 
   var SEC_QS = ["What is your mother's name?", "What was the name of your first school?", "What is your favourite movie?", "In which city were you born?", "What is your pet's name?"];
-  document.getElementById("pmQuestion").innerHTML = SEC_QS.map(function(q){
-    return '<option value="'+esc(q)+'">'+esc(q)+'</option>';
-  }).join("");
+  /* Security question is the same compact custom dropdown as every
+     other menu; the value defaults to the first question, exactly as
+     the old native select did. */
+  var pmQuestionVal = SEC_QS[0];
+  function renderPmQuestion(){
+    setFieldVal("pmQVal", pmQuestionVal, SEC_QS[0]);
+    var list = document.getElementById("pmQList");
+    list.innerHTML = SEC_QS.map(function(q){ return radioOptHTML(q, q, pmQuestionVal === q); }).join("");
+    bindOpts(list, function(o){ pmQuestionVal = o; renderPmQuestion(); closePanel("pmq"); });
+  }
+  renderPmQuestion();
 
   /* fingerprint support (platform authenticator via WebAuthn) */
   var fpSupported = false;
@@ -2801,7 +2935,7 @@
       if(!ans) return pmError("Please answer the security question — it is the only way back in if you forget the PIN.");
       var wantFp = !!(fpSupported && document.getElementById("pmFpToggle") && document.getElementById("pmFpToggle").checked);
       var heldCred = (wantFp && pmPendingCred) ? pmPendingCred : "";
-      lock = { pin:hashStr(nw), q:document.getElementById("pmQuestion").value, a:hashStr(ans.toLowerCase()), fp:!!heldCred, cred:heldCred };
+      lock = { pin:hashStr(nw), q:pmQuestionVal, a:hashStr(ans.toLowerCase()), fp:!!heldCred, cred:heldCred };
       saveLock(); closePinModal();
       if(heldCred){ toast("App lock is on 🔒 Fingerprint on 👆"); }
       else if(wantFp){ enrollFingerprint(); }
