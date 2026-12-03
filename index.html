@@ -803,7 +803,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.11</span>
+        <span class="sv">4.12</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -2170,6 +2170,62 @@
     })
     .catch(function(){ finish(null); });
   }
+  /* Duration fallback from TVMaze — FREE, no API key. Some series
+     (e.g. "Bahubali" 2008, tt4549714) have OMDb Runtime literally
+     "N/A", so the OMDb pick leaves Duration empty; for a SERIES pick
+     only, TVMaze is asked for the show's runtime instead: search
+     https://api.tvmaze.com/search/shows?q=<clean title> and take the
+     matched show's averageRuntime (preferred) or runtime, in minutes.
+     The match must be the SAME show, never a lookalike: the OMDb
+     pick's imdbID against the TVMaze show's externals.imdb wins
+     first, then an exact name match, then the highest search score
+     only when it is strong (>= 0.9) and the premiere year does not
+     contradict the pick. That is why "Bahubali" finds nothing here:
+     TVMaze lists only "Baahubali: Crown of Blood" (2024, different
+     IMDb ID, weak score) — not the 2008 series — so done(null) and
+     Duration stays empty rather than inventing a runtime.
+     done(null) on no match, no runtime, or any fetch failure. */
+  function tvmazeRuntimeText(mins){
+    mins = parseInt(mins, 10);
+    if(isNaN(mins) || mins <= 0) return "";
+    var h = Math.floor(mins / 60), mm = mins % 60;
+    return h + ":" + (mm < 10 ? "0" : "") + mm + " min/epi";
+  }
+  function fetchTvmazeRuntime(rawName, imdbID, yearHint, done){
+    var cleanTitle = cleanOmdbQuery(rawName);
+    if(!cleanTitle){ done(null); return; }
+    var finished = false;
+    function finish(v){ if(!finished){ finished = true; done(v); } }
+    fetch("https://api.tvmaze.com/search/shows?q=" + encodeURIComponent(cleanTitle))
+    .then(function(r){
+      if(!r.ok) throw new Error("tvmaze " + r.status);
+      return r.json();
+    })
+    .then(function(results){
+      if(!Array.isArray(results) || !results.length){ finish(null); return; }
+      var target = normShowName(cleanTitle);
+      var imdbMatch = null, exact = null, best = null, bestScore = -Infinity;
+      results.forEach(function(en){
+        if(!en || !en.show || !en.show.id) return;
+        if(!imdbMatch && imdbID && en.show.externals && en.show.externals.imdb === imdbID) imdbMatch = en.show;
+        if(!exact && normShowName(en.show.name) === target) exact = en.show;
+        var sc = (typeof en.score === "number") ? en.score : 0;
+        if(sc > bestScore){ bestScore = sc; best = en.show; }
+      });
+      var show = imdbMatch || exact || null;
+      if(!show && best && bestScore >= 0.9){
+        var py = parseInt(String(best.premiered || "").slice(0, 4), 10);
+        if(isNaN(yearHint) || isNaN(py) || Math.abs(py - yearHint) <= 1) show = best;
+      }
+      if(!show){ finish(null); return; }
+      var mins = null;
+      [show.averageRuntime, show.runtime].forEach(function(v){
+        if(mins === null && typeof v === "number" && v > 0) mins = v;
+      });
+      finish(mins);
+    })
+    .catch(function(){ finish(null); });
+  }
   /* Episodes fill from season data, checked at arrival time: only a
      still-empty field is filled, so a number he typed while the fetch
      was in flight is never replaced. */
@@ -2336,9 +2392,16 @@
         var rv = parseFloat(d.imdbRating);
         if(!isNaN(rv)) document.getElementById("fRating").value = rv.toFixed(1) + "/10";
       }
+      /* Duration: OMDb Runtime first. When it is "N/A" / missing AND
+         the pick is a series, TVMaze is the fallback (fetched below,
+         after the modal closes); when TVMaze has no runtime either,
+         Duration stays empty and he is told so. */
+      var durationFallback = false;
+      var durationUnavailable = false;
       if(durationEmpty){
         var dt = omdbDurationText(d.Runtime, formCat);
         if(dt) document.getElementById("fDuration").value = dt;
+        else if(d.Type === "series" || item.Type === "series") durationFallback = true;
       }
       /* 2) The pick is done: close the picker now, then sort out the
          poster separately with its own outcome. A dead poster link (404,
@@ -2351,15 +2414,37 @@
       /* Poster outcome, shared by the series-poster path and the season
          fallback: success sets the poster; failure keeps the old one. */
       function finishPoster(data, hadPoster){
+        /* A "Duration not available" notice already on screen (the
+           TVMaze fallback came back empty first) is never overwritten
+           by the poster outcome; if the poster finishes first, the
+           fallback's toast lands after it instead. */
         if(data){
           formPoster = data;
           document.getElementById("fPoster").innerHTML = '<img src="' + data + '" alt="Poster preview" />';
-          toast("Poster & details filled from OMDb \u2713");
+          if(!durationUnavailable) toast("Poster & details filled from OMDb \u2713");
         }else if(hadPoster){
-          toast("Poster download failed \u2014 this poster link is broken. Use Choose Photo to set the poster.");
+          if(!durationUnavailable) toast("Poster download failed \u2014 this poster link is broken. Use Choose Photo to set the poster.");
         }else{
-          toast("Details filled from OMDb \u2713");
+          if(!durationUnavailable) toast("Details filled from OMDb \u2713");
         }
+      }
+      /* TVMaze runtime fallback: runs only when OMDb had no Runtime
+         for a series pick. The field is re-checked on arrival, so a
+         Duration he typed while this was in flight is never replaced.
+         No TVMaze runtime anywhere -> Duration stays empty + toast. */
+      if(durationFallback){
+        var yrHint = parseInt(String(d.Year || "").slice(0, 4), 10);
+        if(isNaN(yrHint)) yrHint = parseInt(parseYearFromName(rawName) || "", 10);
+        fetchTvmazeRuntime(rawName, item.imdbID, yrHint, function(mins){
+          var durEl = document.getElementById("fDuration");
+          var txt = mins ? tvmazeRuntimeText(mins) : "";
+          if(txt && durEl && !durEl.value.trim()){
+            durEl.value = txt;
+          }else if(!txt){
+            durationUnavailable = true;
+            toast("Duration not available for this title.");
+          }
+        });
       }
       function useSeriesPoster(){
         omdbPosterToData(seriesPoster, function(data){ finishPoster(data, hadSeriesPoster); });
