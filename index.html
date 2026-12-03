@@ -851,7 +851,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.16</span>
+        <span class="sv">4.17</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -2293,6 +2293,77 @@
     var m = /\b((?:19|20)\d{2})\b/.exec(String(raw == null ? "" : raw));
     return m ? m[1] : null;
   }
+  /* ---------- Name-keyed matching for Auto Fetch ----------
+     The fetch is keyed to the typed NAME, never to whatever poster
+     happens to come first: both sides are normalized the same way —
+     lowercase, punctuation and spaces stripped — and the typed name
+     first goes through cleanOmdbQuery, which removes its year and
+     season markers. So "Breaking Bad 2008 S01" compares as
+     "breakingbad", "Money Heist 2018 S01" as "moneyheist" and
+     "Bahubali 2008" as "bahubali" (the base series name — a season
+     entry matches its series). A result title scores tier 0 on exact
+     normalized equality, tier 1 when it merely STARTS WITH the typed
+     base (a subtitle: typed "Baahubali" vs "Baahubali: The
+     Beginning"), tier 2 otherwise. Ranking is tier first, then a
+     typed-year match as a boost, then OMDb's own order. */
+  function normTitleKey(s){
+    var t = String(s == null ? "" : s).toLowerCase();
+    try{ return t.replace(/[^\p{L}\p{N}]+/gu, ""); }
+    catch(e){ return t.replace(/[^a-z0-9]+/g, ""); }
+  }
+  function typedBaseKey(raw){ return normTitleKey(cleanOmdbQuery(raw)); }
+  function omdbTier(item, base){
+    if(!base) return 2;
+    var k = normTitleKey(item && item.Title);
+    if(k === base) return 0;
+    if(k && k.indexOf(base) === 0) return 1;
+    return 2;
+  }
+  function omdbYearMatches(item, year){
+    if(!year) return false;
+    return String((item && item.Year) || "").slice(0, 4) === String(year);
+  }
+  function rankOmdbResults(res, raw){
+    var base = typedBaseKey(raw);
+    var year = parseYearFromName(raw);
+    return res.map(function(item, i){
+      return { item:item, i:i, tier:omdbTier(item, base), ym:omdbYearMatches(item, year) ? 0 : 1 };
+    }).sort(function(a, b){
+      if(a.tier !== b.tier) return a.tier - b.tier;
+      if(a.ym !== b.ym) return a.ym - b.ym;
+      return a.i - b.i;
+    }).map(function(w){ return w.item; });
+  }
+  /* Auto Fetch decision: returns the ONE result to fill directly, or
+     null to show the ranked list for a manual pick. Exactly one EXACT
+     name match fills at once — subtitled spin-offs that merely start
+     with the name ("Money Heist: Korea\u2026" next to "Money Heist")
+     never block the exact title he typed. With no exact match,
+     exactly one starts-with match fills (the "Baahubali: The
+     Beginning" case). Several matches at the winning tier fill only
+     when the typed year singles one out ("Dilwale 2015"); "Dilwale"
+     with no year keeps both the 2015 and 1994 films in the list. */
+  function pickAutoFill(ranked, raw){
+    var base = typedBaseKey(raw);
+    if(!base) return null;
+    var year = parseYearFromName(raw);
+    var exact = [], starts = [];
+    ranked.forEach(function(item){
+      var t = omdbTier(item, base);
+      if(t === 0) exact.push(item);
+      else if(t === 1) starts.push(item);
+    });
+    function unique(list){
+      if(list.length === 1) return list[0];
+      if(list.length > 1 && year){
+        var m = list.filter(function(it){ return omdbYearMatches(it, year); });
+        if(m.length === 1) return m[0];
+      }
+      return null;
+    }
+    if(exact.length) return unique(exact);
+    return unique(starts);
+  }
   /* Season endpoint data: OMDb's title lookup has no episode count,
      so ask its Season endpoint (?t=<clean title>&Season=<n>) for the
      EPISODE COUNT only. That endpoint returns NO Poster field at all
@@ -2484,14 +2555,26 @@
           toast("No poster found for this name.");
           return;
         }
-        var res = (data && data.Search ? data.Search : []).filter(function(x){
+        var found = (data && data.Search ? data.Search : []).filter(function(x){
           return x && x.imdbID;
-        }).slice(0, 5);
-        if(!res.length){
+        });
+        if(!found.length){
           if(withYear && year){ attempt(false); return; }
           closeOmdbModal(); toast("No poster found for this name."); return;
         }
-        renderOmdbResults(res, key);
+        /* Name-keyed Auto Fetch: rank ALL results by how well their
+           title matches the typed name (best first). One strong name
+           match fills the poster + details directly — no list, no
+           wrong-poster pick; no strong match, or several, shows the
+           ranked list (top 5) for him to tap, as before. */
+        var ranked = rankOmdbResults(found, raw);
+        var auto = pickAutoFill(ranked, raw);
+        if(auto){
+          var ay = String(auto.Year || "").slice(0, 4);
+          pickOmdbResult(auto, key, (auto.Title || "") + (ay ? " (" + ay + ")" : ""));
+          return;
+        }
+        renderOmdbResults(ranked.slice(0, 5), key);
       }).catch(function(){
         closeOmdbModal();
         toast("Could not fetch \u2014 check your internet and key.");
@@ -2569,7 +2652,7 @@
     return h + ":" + (mm < 10 ? "0" : "") + mm + (isSeasonCat(cat) ? " min/epi" : " Hrs");
   }
   var omdbBusy = false;
-  function pickOmdbResult(item, key){
+  function pickOmdbResult(item, key, autoLabel){
     if(omdbBusy) return;
     omdbBusy = true;
     document.getElementById("omdbResults").innerHTML = '<div class="omdb-loading">Fetching details\u2026</div>';
@@ -2634,11 +2717,11 @@
         if(data){
           formPoster = data;
           document.getElementById("fPoster").innerHTML = '<img src="' + data + '" alt="Poster preview" />';
-          if(!durationUnavailable) toast("Poster & details filled from OMDb \u2713");
+          if(!durationUnavailable) toast(autoLabel ? ("Fetched: " + autoLabel + " \u2713") : "Poster & details filled from OMDb \u2713");
         }else if(hadPoster){
-          if(!durationUnavailable) toast("Poster download failed \u2014 this poster link is broken. Use Choose Photo to set the poster.");
+          if(!durationUnavailable) toast(autoLabel ? ("Fetched: " + autoLabel + " \u2014 but its poster link is broken. Use Choose Photo to set the poster.") : "Poster download failed \u2014 this poster link is broken. Use Choose Photo to set the poster.");
         }else{
-          if(!durationUnavailable) toast("Details filled from OMDb \u2713");
+          if(!durationUnavailable) toast(autoLabel ? ("Fetched: " + autoLabel + " \u2713") : "Details filled from OMDb \u2713");
         }
       }
       /* TVMaze runtime fallback: runs only when OMDb had no Runtime
