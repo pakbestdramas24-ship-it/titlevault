@@ -330,18 +330,28 @@
   .dd-val{flex:1;font-weight:600;word-break:break-word;}
   .dd-val.ph{color:var(--faint);font-weight:500;}
   .dd-caret{color:var(--faint);font-size:13px;flex:none;}
+  /* EVERY dropdown menu opens anchored directly below its own trigger
+     field with the menu width EXACTLY equal to the field's width: the
+     panel lives inside the field's .dd wrapper and stretches from its
+     left edge to its right edge (left:0 + right:0, width auto) — never
+     full-width, never wider or narrower than the field, and no min-width
+     may widen it. When there is not enough room below, the panel opens
+     upward instead (same width, see .dd-panel.up and togglePanel). */
   .dd-panel{
     position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:50;
     background:var(--card);border:1px solid var(--line);border-radius:10px;
     box-shadow:var(--shadow);padding:4px;max-height:264px;overflow-y:auto;
   }
+  .dd-panel.up{top:auto;bottom:calc(100% + 4px);}
   .dd-panel[hidden]{display:none;}
   .dd-opt{
     width:100%;display:flex;align-items:center;gap:6px;background:transparent;border:none;
     border-radius:7px;padding:5px 8px;min-height:30px;text-align:left;font-weight:600;font-size:13px;line-height:1.25;
   }
   .dd-opt:active{background:var(--card2);}
-  .dd-opt .ot{flex:1;word-break:break-word;}
+  /* long option names ellipsize inside the field-width menu — they never
+     wrap, overflow, or widen the menu */
+  .dd-opt .ot{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   /* channel letter badge (Channel dropdown + closed field only) */
   .ch-badge{
     flex:none;width:22px;height:22px;border-radius:6px;color:#fff;
@@ -385,12 +395,14 @@
   .qrow .dd{flex:1;min-width:0;}
   .qrow .dd-field{padding:5px 6px;min-height:32px;gap:4px;}
   .qrow .dd-val{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .qrow .dd-panel{min-width:150px;padding:4px;}
+  .qrow .dd-panel{padding:4px;}
   /* native selects outside the custom menus (PDF category, PIN question):
      compact field height so they match the smart sizing */
   #view-pdf .fld select{min-height:36px;padding:6px 10px;font-size:14px;}
   .mbox .fld select{min-height:36px;padding:6px 10px;font-size:14px;}
-  .qrow .dd:last-child .dd-panel{left:auto;right:0;}
+  /* (no special last-cell alignment: every Quality menu — Source,
+     Resolution, Format — keeps left:0/right:0 so its edges match its
+     own cell exactly, as the yellow lines in the reference show) */
 
   .fposter{display:flex;gap:10px;align-items:center;}
   .fposter .poster{width:48px;height:64px;font-size:9px;}
@@ -787,7 +799,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.6</span>
+        <span class="sv">4.7</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1748,7 +1760,9 @@
   var PANELS = { genre:"genrePanel", channel:"channelPanel", qsrc:"qSrcPanel", qres:"qResPanel", qfmt:"qFmtPanel", catf:"catFilterPanel", secf:"secFilterPanel", fcat:"fCatPanel", fstatus:"fStatusPanel", pdfcat:"pdfCatPanel", pmq:"pmQPanel" };
   var FIELDS = { genre:"genreField", channel:"channelField", qsrc:"qSrcField", qres:"qResField", qfmt:"qFmtField", catf:"catFilterField", secf:"secFilterField", fcat:"fCatField", fstatus:"fStatusField", pdfcat:"pdfCatField", pmq:"pmQField" };
   function closePanel(k){
-    document.getElementById(PANELS[k]).hidden = true;
+    var p = document.getElementById(PANELS[k]);
+    p.hidden = true;
+    p.classList.remove("up");
     document.getElementById(FIELDS[k]).setAttribute("aria-expanded","false");
   }
   function closeAllPanels(){ for(var k in PANELS) closePanel(k); }
@@ -1760,6 +1774,13 @@
       p.hidden = false;
       document.getElementById(FIELDS[k]).setAttribute("aria-expanded","true");
       if(k === "channel") renderChannel();
+      /* If the open menu would run past the bottom of the screen, flip it
+         to open upward above its field instead. The panel's width is set
+         by CSS (left:0/right:0 of the field's wrapper), so it stays
+         exactly the field's width in both directions. */
+      var r = p.getBoundingClientRect();
+      var fr = document.getElementById(FIELDS[k]).getBoundingClientRect();
+      if(r.bottom > window.innerHeight - 4 && fr.top > r.height + 8) p.classList.add("up");
     }
   }
   Object.keys(PANELS).forEach(function(k){
