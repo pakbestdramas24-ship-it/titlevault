@@ -206,8 +206,8 @@
   /* detail — smart two-column layout: the poster takes a modest share
      of the width and the fields get the rest, so values are never
      squeezed. Every field row is a grid with ONE fixed narrow label
-     column (74px — long labels like "Download Site" wrap at their word
-     boundary inside it) and a flexible value column. Values use normal
+     column (96px — every label, even "Second Category" and
+     "Download Site", fits on ONE line) and a flexible value column. Values use normal
      word-breaking ONLY: text wraps at spaces / commas, never in the
      middle of a word — "Malayalam" and "123Movies" always stay whole. */
   .detail-top{display:flex;gap:10px;align-items:flex-start;}
@@ -224,7 +224,7 @@
      no ellipsis */
   .dname{font-size:13px;font-weight:800;margin:8px 2px 0;white-space:normal;overflow:visible;text-overflow:clip;word-break:normal;overflow-wrap:break-word;line-height:1.3;}
   .fields{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:1px;}
-  .frow{display:grid;grid-template-columns:74px minmax(0,1fr);gap:6px;font-size:13px;line-height:1.22;min-width:0;align-items:start;}
+  .frow{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px;font-size:13px;line-height:1.22;min-width:0;align-items:start;}
   .frow .fl{width:auto;color:var(--muted);font-weight:600;font-size:11.5px;line-height:1.22;word-break:normal;overflow-wrap:normal;}
   .frow .fl.wide{width:auto;}
   .frow .fv{min-width:0;font-weight:600;word-break:normal;overflow-wrap:normal;hyphens:none;}
@@ -898,7 +898,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.24</span>
+        <span class="sv">4.25</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1214,12 +1214,11 @@
     return n;
   }
   function fmtGB(mb){
-    if(!mb) return "0";
+    if(!mb) return "0 GB";
     var gb = Math.round(mb / 1024 * 10) / 10;
-    if(!gb) return "0";
+    if(!gb) return "0 GB";
     return (gb % 1 === 0 ? gb.toLocaleString("en-US") : gb.toFixed(1)) + " GB";
   }
-  function gbText(mb){ var g = fmtGB(mb); return g === "0" ? "0 GB" : g; }
   function renderDashboard(){
     var html = '<div class="drow dhead"><span class="nm">Detail</span><span class="qty">Quantity</span><span class="gbs">Size</span></div>';
     var total = 0, totalMB = 0;
@@ -2872,7 +2871,9 @@
        1) GET /v1/search/?search_field=imdb_id&search_value=<imdbID>
           -> title_results[0].id (the Watchmode title id);
        2) GET /v1/title/<id>/sources/?regions=US,GB -> the streaming
-          sources; a subscription ("sub") source wins over rent/buy.
+          sources; a subscription ("sub") source wins over rent/buy,
+          and among "sub" sources one whose name maps onto the Channel
+          list (after the alias map below) wins over an unlisted one.
      The source name is then mapped onto the Channel list (Watchmode
      spellings differ: "AppleTV" -> "Apple TV+", "Max" -> "HBO Max");
      a real name with no list entry goes in via Other, exactly like
@@ -2912,17 +2913,32 @@
         + "/sources/?apiKey=" + encodeURIComponent(wmKey) + "&regions=US,GB")
       .then(function(sources){
         if(!Array.isArray(sources) || !sources.length){ finish(null); return; }
-        var pick = null;
-        sources.forEach(function(s){ if(!pick && s && s.type === "sub" && s.name) pick = s; });
+        /* Resolve one source name onto the Channel list: direct match
+           first, then the Watchmode alias map. Null = not on the list. */
+        function wmHit(s){
+          var rn = String(s.name).trim();
+          var h = matchChannelList(rn);
+          if(!h){
+            var al = WATCHMODE_ALIASES[rn.toLowerCase().replace(/\s+/g, " ")];
+            if(al) h = matchChannelList(al) || al;
+          }
+          return h;
+        }
+        /* Prefer a "sub" source that maps onto the Channel list, so a
+           known service (e.g. Netflix) wins over an unknown service
+           listed first. Only when NO "sub" source maps onto the list,
+           fall back to the first "sub" source; with no "sub" source at
+           all, the first source of any kind (previous behavior). */
+        var subs = sources.filter(function(s){ return s && s.type === "sub" && s.name; });
+        var pick = null, pickHit = null, si, h;
+        for(si = 0; si < subs.length; si++){
+          h = wmHit(subs[si]);
+          if(h){ pick = subs[si]; pickHit = h; break; }
+        }
+        if(!pick && subs.length) pick = subs[0];
         if(!pick) sources.forEach(function(s){ if(!pick && s && s.name) pick = s; });
         if(!pick){ finish(null); return; }
-        var rawName = String(pick.name).trim();
-        var hit = matchChannelList(rawName);
-        if(!hit){
-          var alias = WATCHMODE_ALIASES[rawName.toLowerCase().replace(/\s+/g, " ")];
-          if(alias) hit = matchChannelList(alias) || alias;
-        }
-        finish(hit || rawName);
+        finish(pickHit || wmHit(pick) || String(pick.name).trim());
       })
       .catch(function(){ finish(null); });
     })
