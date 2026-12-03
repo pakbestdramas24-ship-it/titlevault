@@ -619,6 +619,7 @@
             <select id="fStatus">
               <option value="downloaded">Downloaded</option>
               <option value="todo">To Download</option>
+              <option value="rejected">Rejected</option>
             </select>
           </div>
         </div>
@@ -778,7 +779,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.4</span>
+        <span class="sv">4.5</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1796,7 +1797,10 @@
     document.getElementById("fName").value = t ? t.name : "";
     catSel.value = t ? t.category : (state.cat || CATS[0]);
     document.getElementById("fSecondCat").value = t ? (t.secondCat||"") : "";
-    document.getElementById("fStatus").value = isTodo(t) ? "todo" : "downloaded";
+    /* A Rejected title shows "Rejected" here; Downloaded / To Download
+       reflect its download status. Saving maps back onto the same two
+       stored fields the Detail page buttons use (status + rejected). */
+    document.getElementById("fStatus").value = (t && t.rejected) ? "rejected" : (isTodo(t) ? "todo" : "downloaded");
     closeAllPanels();
     setGenreFromString(t ? (t.genre||"") : "");
     document.getElementById("fRating").value = t ? (t.rating||"") : "";
@@ -1844,6 +1848,12 @@
     e.preventDefault();
     var name = document.getElementById("fName").value.trim();
     if(!name){ toast("Please enter a name."); document.getElementById("fName").focus(); return; }
+    /* Status dropdown: "Rejected" is the third state, stored exactly like
+       the Detail page's Mark as Rejected — the rejected flag goes on and
+       the title leaves the category lists, Total and PDF. The download
+       status underneath is kept, so restoring (picking Downloaded or
+       To Download for a Rejected title) brings it back as it was. */
+    var statusVal = document.getElementById("fStatus").value;
     var data = {
       name:name, category:catSel.value,
       secondCat:document.getElementById("fSecondCat").value.trim(),
@@ -1853,7 +1863,6 @@
       quality:qualityValue(),
       duration:fmtDuration(document.getElementById("fDuration").value, catSel.value),
       drive:document.getElementById("fDrive").value.trim(),
-      status:document.getElementById("fStatus").value,
       mbs:parseMBs(),
       episodes:parseEpisodes(),
       story:document.getElementById("fStory").value.trim(),
@@ -1861,10 +1870,17 @@
     };
     function doSave(){
       if(formId){
-        var t = byId(formId); if(t){ for(var k in data) t[k]=data[k]; }
+        var t = byId(formId);
+        if(t){
+          for(var k in data) t[k]=data[k];
+          if(statusVal === "rejected"){ t.rejected = true; }
+          else { t.rejected = false; t.status = statusVal; }
+        }
         toast("Title updated ✓");
       }else{
-        data.id = uid(); data.rejected = false;
+        data.id = uid();
+        data.status = statusVal === "rejected" ? "downloaded" : statusVal;
+        data.rejected = statusVal === "rejected";
         titles.push(data);
         toast("Title added ✓");
       }
@@ -1970,27 +1986,42 @@
     var n = parseInt(m[1], 10);
     return (isNaN(n) || n <= 0) ? null : n;
   }
-  /* Episodes auto-fill: OMDb's title lookup has no episode count, so ask
-     its Season endpoint (?t=<clean title>&Season=<n>) and count the items
-     in the returned Episodes array. Fire-and-forget on purpose: a failed
-     or empty Season fetch leaves Episodes empty and never blocks or
-     reverts the storyline / genre / rating / duration / poster fill. */
-  function fillEpisodesFromOmdb(key, rawName){
+  /* Year written in the entry name: "Dilwale 2015" -> "2015", "Breaking
+     Bad 2008 S01" -> "2008". No year in the name -> null. */
+  function parseYearFromName(raw){
+    var m = /\b((?:19|20)\d{2})\b/.exec(String(raw == null ? "" : raw));
+    return m ? m[1] : null;
+  }
+  /* Season endpoint data: OMDb's title lookup has no episode count and
+     only the generic series poster, so ask its Season endpoint
+     (?t=<clean title>&Season=<n>) ONCE and hand back BOTH the episode
+     count and that season's own Poster. done(null) when there is no
+     season marker or the fetch fails — callers then fall back to the
+     series poster and leave Episodes empty; a Season failure never
+     blocks or reverts the storyline / genre / rating / duration fill. */
+  function fetchSeasonData(key, rawName, done){
     var season = parseSeasonFromName(rawName);
-    if(season === null) return;
+    if(season === null){ done(null); return; }
     var cleanTitle = cleanOmdbQuery(rawName);
-    if(!cleanTitle) return;
+    if(!cleanTitle){ done(null); return; }
     var url = "https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
       + "&t=" + encodeURIComponent(cleanTitle) + "&Season=" + season;
     omdbFetch(url).then(function(sd){
-      if(!sd || sd.Response === "False") return;
-      var eps = sd.Episodes;
-      if(!Array.isArray(eps) || !eps.length) return;
-      var epEl = document.getElementById("fEpisodes");
-      /* Re-check at arrival time: only fill a still-empty field, so a
-         number he typed while the fetch was in flight is never replaced. */
-      if(epEl && !epEl.value.trim()) epEl.value = String(eps.length);
-    }).catch(function(){ /* leave Episodes empty */ });
+      if(!sd || sd.Response === "False"){ done(null); return; }
+      var eps = Array.isArray(sd.Episodes) ? sd.Episodes.length : 0;
+      done({
+        episodes: eps > 0 ? eps : null,
+        poster: (sd.Poster && sd.Poster !== "N/A") ? sd.Poster : null
+      });
+    }).catch(function(){ done(null); });
+  }
+  /* Episodes fill from season data, checked at arrival time: only a
+     still-empty field is filled, so a number he typed while the fetch
+     was in flight is never replaced. */
+  function applySeasonEpisodes(sd){
+    if(!sd || !sd.episodes) return;
+    var epEl = document.getElementById("fEpisodes");
+    if(epEl && !epEl.value.trim()) epEl.value = String(sd.episodes);
   }
   function openOmdbModal(q){
     document.getElementById("omdbQueryLabel").textContent = q ? ("Results for \u201C" + q + "\u201D \u2014 tap one to use it.") : "";
@@ -2012,28 +2043,45 @@
     var key = getOmdbKey();
     if(!key){ toast("Add your free OMDb key in Settings to search online."); return; }
     var q = cleanOmdbQuery(raw);
+    var year = parseYearFromName(raw);
     openOmdbModal(q);
-    var url = "https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
-      + "&s=" + encodeURIComponent(q);
-    omdbFetch(url).then(function(data){
-      if(data && data.Response === "False"){
-        closeOmdbModal();
-        if(data.Error && /invalid api key/i.test(data.Error)){
-          toast("Could not fetch \u2014 check your internet and key.");
-        }else{
+    /* Year first: when the name carries a year ("Dilwale 2015"), search
+       WITH it (&y=<year>) so only that year's movie shows — the picked
+       result's imdbID then pins the poster to that exact movie and
+       year, never another year's same-name film. If the year matches
+       nothing on OMDb (his "Money Heist 2018" vs OMDb's 2017), fall
+       back to the same search WITHOUT the year so he still gets
+       results. An invalid-key error never falls back. */
+    function attempt(withYear){
+      var url = "https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
+        + "&s=" + encodeURIComponent(q)
+        + (withYear && year ? "&y=" + encodeURIComponent(year) : "");
+      omdbFetch(url).then(function(data){
+        if(data && data.Response === "False"){
+          if(data.Error && /invalid api key/i.test(data.Error)){
+            closeOmdbModal();
+            toast("Could not fetch \u2014 check your internet and key.");
+            return;
+          }
+          if(withYear && year){ attempt(false); return; }
+          closeOmdbModal();
           toast("No poster found for this name.");
+          return;
         }
-        return;
-      }
-      var res = (data && data.Search ? data.Search : []).filter(function(x){
-        return x && x.imdbID;
-      }).slice(0, 5);
-      if(!res.length){ closeOmdbModal(); toast("No poster found for this name."); return; }
-      renderOmdbResults(res, key);
-    }).catch(function(){
-      closeOmdbModal();
-      toast("Could not fetch \u2014 check your internet and key.");
-    });
+        var res = (data && data.Search ? data.Search : []).filter(function(x){
+          return x && x.imdbID;
+        }).slice(0, 5);
+        if(!res.length){
+          if(withYear && year){ attempt(false); return; }
+          closeOmdbModal(); toast("No poster found for this name."); return;
+        }
+        renderOmdbResults(res, key);
+      }).catch(function(){
+        closeOmdbModal();
+        toast("Could not fetch \u2014 check your internet and key.");
+      });
+    }
+    attempt(true);
   }
   function renderOmdbResults(res, key){
     var box = document.getElementById("omdbResults");
@@ -2137,18 +2185,17 @@
         var dt = omdbDurationText(d.Runtime, catSel.value);
         if(dt) document.getElementById("fDuration").value = dt;
       }
-      /* Episodes: only when the field was empty, via the Season endpoint.
-         Independent of everything else — it runs alongside the poster
-         attempt below and its failure changes nothing else. */
-      if(episodesEmpty) fillEpisodesFromOmdb(key, rawName);
-      /* 2) The pick is done: close the picker now, then attempt the poster
-         separately with its own outcome. A dead poster link (404, network,
-         CORS) keeps the existing poster and only changes the message. */
+      /* 2) The pick is done: close the picker now, then sort out the
+         poster separately with its own outcome. A dead poster link (404,
+         network, CORS) keeps the existing poster and only changes the
+         message. */
       omdbBusy = false;
       closeOmdbModal();
-      var posterUrl = d.Poster || item.Poster;
-      var hadPoster = !!(posterUrl && posterUrl !== "N/A");
-      omdbPosterToData(posterUrl, function(data){
+      var seriesPoster = d.Poster || item.Poster;
+      var hadSeriesPoster = !!(seriesPoster && seriesPoster !== "N/A");
+      /* Poster outcome, shared by the series-poster path and the season
+         fallback: success sets the poster; failure keeps the old one. */
+      function finishPoster(data, hadPoster){
         if(data){
           formPoster = data;
           document.getElementById("fPoster").innerHTML = '<img src="' + data + '" alt="Poster preview" />';
@@ -2158,7 +2205,34 @@
         }else{
           toast("Details filled from OMDb \u2713");
         }
-      });
+      }
+      function useSeriesPoster(){
+        omdbPosterToData(seriesPoster, function(data){ finishPoster(data, hadSeriesPoster); });
+      }
+      /* Season poster: when the name carries a season marker (S01…S08),
+         the poster must be THAT season's poster, taken from the Season
+         endpoint — the same single call that yields the episode count
+         (Episodes fill rides along, only when the field was empty). A
+         missing / "N/A" season poster, a failed Season fetch, or a
+         failed season-poster download all fall back to the series
+         poster from the title lookup. No season marker (a movie) uses
+         the title poster directly — already pinned to the exact
+         movie/year by the picked result's imdbID. */
+      if(parseSeasonFromName(rawName) !== null){
+        fetchSeasonData(key, rawName, function(sd){
+          if(episodesEmpty) applySeasonEpisodes(sd);
+          if(sd && sd.poster){
+            omdbPosterToData(sd.poster, function(data){
+              if(data) finishPoster(data, true);
+              else useSeriesPoster();
+            });
+          }else{
+            useSeriesPoster();
+          }
+        });
+      }else{
+        useSeriesPoster();
+      }
     }).catch(function(){
       omdbBusy = false;
       closeOmdbModal();
