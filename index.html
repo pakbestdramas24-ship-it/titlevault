@@ -872,7 +872,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.21</span>
+        <span class="sv">4.22</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -2473,6 +2473,57 @@
     if(exact.length) return unique(exact);
     return unique(starts);
   }
+  /* Season-aware Auto Fetch (async): when the typed name carries a
+     season marker (Snn), the typed year can NEVER disambiguate an
+     ongoing series — "The Diplomat 2026 S04" has year 2026, which
+     matches no OMDb result (the show is "2023–"), so the sync rule
+     above falls back to the list even though only ONE show can
+     possibly be right. The season number itself is the discriminator:
+     restrict the exact matches to Type=series (movies dropped), fetch
+     each candidate's totalSeasons by imdbID, and keep only those with
+     totalSeasons >= the requested season. Exactly one qualifier
+     auto-fills (its year mismatch is ignored — the year is a boost
+     only, never a hard filter); none or several qualifiers fall back
+     to the ranked list, exactly as before. No season marker -> the
+     sync decision above, unchanged. */
+  function fetchTotalSeasons(key, imdbID, done){
+    if(!imdbID){ done(null); return; }
+    omdbFetch("https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
+      + "&i=" + encodeURIComponent(imdbID))
+    .then(function(d){
+      if(!d || d.Response === "False"){ done(null); return; }
+      var n = parseInt(d.totalSeasons, 10);
+      done(isNaN(n) ? null : n);
+    }).catch(function(){ done(null); });
+  }
+  function pickAutoFillAsync(ranked, raw, key, doneCb){
+    var season = parseSeasonFromName(raw);
+    if(season === null){ doneCb(pickAutoFill(ranked, raw)); return; }
+    var base = typedBaseKey(raw);
+    if(!base){ doneCb(null); return; }
+    var exact = [];
+    ranked.forEach(function(item){
+      if(omdbTier(item, base) === 0) exact.push(item);
+    });
+    if(!exact.length){ doneCb(pickAutoFill(ranked, raw)); return; }
+    var seriesExact = exact.filter(function(it){
+      return String((it && it.Type) || "").toLowerCase() === "series";
+    });
+    if(!seriesExact.length){ doneCb(null); return; }
+    var remaining = seriesExact.length;
+    var qualified = [];
+    var finished = false;
+    seriesExact.forEach(function(item){
+      fetchTotalSeasons(key, item.imdbID, function(total){
+        if(total !== null && total >= season) qualified.push(item);
+        remaining--;
+        if(remaining === 0 && !finished){
+          finished = true;
+          doneCb(qualified.length === 1 ? qualified[0] : null);
+        }
+      });
+    });
+  }
   /* Season endpoint data: OMDb's title lookup has no episode count,
      so ask its Season endpoint (?t=<clean title>&Season=<n>) for the
      EPISODE COUNT only. That endpoint returns NO Poster field at all
@@ -2481,13 +2532,19 @@
      done(null) when there is no season marker or the fetch fails —
      Episodes is then left empty; a Season failure never blocks or
      reverts the storyline / genre / rating / duration fill. */
-  function fetchSeasonData(key, rawName, done){
+  function fetchSeasonData(key, rawName, imdbID, done){
+    if(typeof imdbID === "function"){ done = imdbID; imdbID = null; }
     var season = parseSeasonFromName(rawName);
     if(season === null){ done(null); return; }
     var cleanTitle = cleanOmdbQuery(rawName);
-    if(!cleanTitle){ done(null); return; }
+    if(!cleanTitle && !imdbID){ done(null); return; }
+    /* Pin by imdbID when the pick is known: a title search (?t=) can
+       land on the wrong same-name series (e.g. the UK "The Diplomat"
+       instead of the Netflix one), whose Season N may not even exist.
+       The imdbID Season call always returns the picked show's season. */
     var url = "https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
-      + "&t=" + encodeURIComponent(cleanTitle) + "&Season=" + season;
+      + (imdbID ? "&i=" + encodeURIComponent(imdbID) : "&t=" + encodeURIComponent(cleanTitle))
+      + "&Season=" + season;
     omdbFetch(url).then(function(sd){
       if(!sd || sd.Response === "False"){ done(null); return; }
       var eps = Array.isArray(sd.Episodes) ? sd.Episodes.length : 0;
@@ -2513,7 +2570,8 @@
   function normShowName(s){
     return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]+/gi, " ").trim();
   }
-  function fetchTvmazeSeasonPoster(rawName, done){
+  function fetchTvmazeSeasonPoster(rawName, imdbID, done){
+    if(typeof imdbID === "function"){ done = imdbID; imdbID = null; }
     var season = parseSeasonFromName(rawName);
     if(season === null){ done(null); return; }
     var cleanTitle = cleanOmdbQuery(rawName);
@@ -2528,14 +2586,15 @@
     .then(function(results){
       if(!Array.isArray(results) || !results.length){ finish(null); return; }
       var target = normShowName(cleanTitle);
-      var exact = null, best = null, bestScore = -Infinity;
+      var imdbMatch = null, exact = null, best = null, bestScore = -Infinity;
       results.forEach(function(en){
         if(!en || !en.show || !en.show.id) return;
+        if(!imdbMatch && imdbID && en.show.externals && en.show.externals.imdb === imdbID) imdbMatch = en.show;
         if(!exact && normShowName(en.show.name) === target) exact = en.show;
         var sc = (typeof en.score === "number") ? en.score : 0;
         if(sc > bestScore){ bestScore = sc; best = en.show; }
       });
-      var show = exact || best;
+      var show = imdbMatch || exact || best;
       if(!show){ finish(null); return; }
       fetch("https://api.tvmaze.com/shows/" + encodeURIComponent(show.id) + "/seasons")
       .then(function(r){
@@ -2755,15 +2814,21 @@
            title matches the typed name (best first). One strong name
            match fills the poster + details directly — no list, no
            wrong-poster pick; no strong match, or several, shows the
-           ranked list (top 5) for him to tap, as before. */
+           ranked list (top 5) for him to tap, as before. When the
+           name carries a season marker, the decision is async: the
+           season number disambiguates same-name series by
+           totalSeasons (see pickAutoFillAsync) — the typed year is
+           only a boost there, never a hard filter, so an ongoing
+           series ("2023–") still auto-fills for "… 2026 S04". */
         var ranked = rankOmdbResults(found, raw);
-        var auto = pickAutoFill(ranked, raw);
-        if(auto){
-          var ay = String(auto.Year || "").slice(0, 4);
-          pickOmdbResult(auto, key, (auto.Title || "") + (ay ? " (" + ay + ")" : ""));
-          return;
-        }
-        renderOmdbResults(ranked.slice(0, 5), key);
+        pickAutoFillAsync(ranked, raw, key, function(auto){
+          if(auto){
+            var ay = String(auto.Year || "").slice(0, 4);
+            pickOmdbResult(auto, key, (auto.Title || "") + (ay ? " (" + ay + ")" : ""));
+            return;
+          }
+          renderOmdbResults(ranked.slice(0, 5), key);
+        });
       }).catch(function(){
         closeOmdbModal();
         toast("Could not fetch \u2014 check your internet and key.");
@@ -2960,10 +3025,10 @@
          the title poster directly — already pinned to the exact
          movie/year by the picked result's imdbID. */
       if(parseSeasonFromName(rawName) !== null){
-        fetchSeasonData(key, rawName, function(sd){
+        fetchSeasonData(key, rawName, item.imdbID, function(sd){
           if(episodesEmpty) applySeasonEpisodes(sd);
         });
-        fetchTvmazeSeasonPoster(rawName, function(tvPoster){
+        fetchTvmazeSeasonPoster(rawName, item.imdbID, function(tvPoster){
           if(tvPoster){
             omdbPosterToData(tvPoster, function(data){
               if(data) finishPoster(data, true);
