@@ -312,6 +312,11 @@
   #view-form #fMBs{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;}
   /* Episodes input: middle cell of the Rating / Episodes / Status row */
   #view-form #fEpisodes{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;}
+  /* Location dropdown: last cell of the Size / Duration / Location row —
+     picked value stays on ONE line inside the compact 28px cell
+     (ellipsis when long, e.g. "Phone Storage"), like the other rows */
+  #view-form .loc-f .dd-val{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #view-form .loc-f .dd-field{padding-left:6px;padding-right:2px;}
   /* two fields side by side in one row */
   .form-row{display:flex;gap:5px;align-items:flex-start;}
   .form-row .fld{flex:1;min-width:0;display:flex;flex-direction:column;}
@@ -697,9 +702,18 @@
             <label for="fDuration">Duration</label>
             <input id="fDuration" type="text" />
           </div>
-          <div class="fld">
-            <label for="fDrive">Location</label>
-            <input id="fDrive" type="text" />
+          <div class="fld loc-f">
+            <label>Location</label>
+            <div class="dd" id="ddFLocation">
+              <button type="button" class="dd-field" id="fLocField" aria-haspopup="listbox" aria-expanded="false"><span class="dd-val ph" id="fLocVal">Select location</span><span class="dd-caret">▾</span></button>
+              <div class="dd-panel" id="fLocPanel" hidden>
+                <div id="fLocList"></div>
+                <div class="dd-other">
+                  <button type="button" class="dd-opt fdd-opt" id="fLocOtherBtn"><span class="ot">Other</span><span class="fdd-radio"></span></button>
+                  <input id="fLocOtherInput" type="text" placeholder="Type custom location" hidden />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
         <div class="form-row">
@@ -872,7 +886,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.22</span>
+        <span class="sv">4.23</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1033,6 +1047,7 @@
   var Q_FORMATS = ["mp4","mkv","avi","x264","x265 (HEVC)"];
   var LANGUAGES = ["English","Hindi","Urdu","Punjabi","Turkish","Pashto","Sindhi","Balochi","Arabic","Persian","Bengali","Tamil","Telugu","Malayalam","Kannada","Marathi","Gujarati","French","Spanish","German","Korean","Japanese","Chinese","Russian","Italian","Portuguese"];
   var DOWNLOAD_SITES = ["YTS","1337x","The Pirate Bay","TorrentGalaxy","LimeTorrents","EZTV","123Movies","FMovies","Movies2Watch","Filmyzilla","9xmovies","KatMovieHD","Vegamovies","MoviesFlix","HDMovie2","TamilRockers","YouTube","Internet Archive"];
+  var LOCATIONS = ["1 TB","2 TB","500 GB","256 GB","128 GB","Google Drive","Google Cloud","OneDrive","Dropbox","External HDD","USB","Phone Storage","SD Card"];
   var KEY = "titlevault-v1";
   var TKEY = "titlevault-theme";
 
@@ -2068,8 +2083,8 @@
   }
 
   /* panel open / close */
-  var PANELS = { genre:"genrePanel", channel:"channelPanel", qsrc:"qSrcPanel", qres:"qResPanel", qfmt:"qFmtPanel", lang:"langPanel", site:"sitePanel", catf:"catFilterPanel", secf:"secFilterPanel", fcat:"fCatPanel", fstatus:"fStatusPanel", pdfcat:"pdfCatPanel", pmq:"pmQPanel" };
-  var FIELDS = { genre:"genreField", channel:"channelField", qsrc:"qSrcField", qres:"qResField", qfmt:"qFmtField", lang:"langField", site:"siteField", catf:"catFilterField", secf:"secFilterField", fcat:"fCatField", fstatus:"fStatusField", pdfcat:"pdfCatField", pmq:"pmQField" };
+  var PANELS = { genre:"genrePanel", channel:"channelPanel", qsrc:"qSrcPanel", qres:"qResPanel", qfmt:"qFmtPanel", lang:"langPanel", site:"sitePanel", catf:"catFilterPanel", secf:"secFilterPanel", fcat:"fCatPanel", fstatus:"fStatusPanel", floc:"fLocPanel", pdfcat:"pdfCatPanel", pmq:"pmQPanel" };
+  var FIELDS = { genre:"genreField", channel:"channelField", qsrc:"qSrcField", qres:"qResField", qfmt:"qFmtField", lang:"langField", site:"siteField", catf:"catFilterField", secf:"secFilterField", fcat:"fCatField", fstatus:"fStatusField", floc:"fLocField", pdfcat:"pdfCatField", pmq:"pmQField" };
   function closePanel(k){
     var p = document.getElementById(PANELS[k]);
     p.hidden = true;
@@ -2187,6 +2202,66 @@
     bindOpts(list, function(o){ formStatus = o; renderFStatus(); closePanel("fstatus"); });
   }
 
+  /* Location is a CUSTOM compact dropdown too (same smart style:
+     30px rows, 13px text, radio circle on the right, menu exactly the
+     field's width, opens upward when needed — via PANELS/FIELDS
+     "floc"). Its value lives in these variables; "" means nothing
+     picked yet (the new form starts empty, "Select location").
+     locSel holds a pick from LOCATIONS; locCustom holds the "Other"
+     text (also a saved value that matches no list option). */
+  var locSel = "";          // selected location from LOCATIONS, "" when none/custom
+  var locCustom = "";       // "Other" text (also holds a saved value not in the list)
+  var locOtherOpen = false;
+  function locationValue(){ return locSel || locCustom.trim(); }
+  /* Saved-value matching is case- and spacing-insensitive: "500gb",
+     "500 GB" and "500GB" all match the "500 GB" option, "1 tb" matches
+     "1 TB", "google drive" matches "Google Drive". Anything matching
+     no option returns null and is shown through the Other/custom path
+     with its stored text, so an old Location is never lost on edit. */
+  function normLocKey(s){ return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  function matchLocation(s){
+    var k = normLocKey(s);
+    if(!k) return null;
+    for(var i = 0; i < LOCATIONS.length; i++){ if(normLocKey(LOCATIONS[i]) === k) return LOCATIONS[i]; }
+    return null;
+  }
+  function renderLocation(){
+    setFieldVal("fLocVal", locationValue(), "Select location");
+    var list = document.getElementById("fLocList");
+    list.innerHTML = LOCATIONS.map(function(o){ return radioOptHTML(o, o, locSel === o); }).join("");
+    bindOpts(list, function(o){
+      locSel = o; locCustom = ""; locOtherOpen = false;
+      document.getElementById("fLocOtherInput").value = "";
+      renderLocation(); closePanel("floc");
+    });
+    var ob = document.getElementById("fLocOtherBtn");
+    var osel = locOtherOpen || (!locSel && !!locCustom.trim());
+    ob.classList.toggle("selected", osel);
+    var inp = document.getElementById("fLocOtherInput");
+    inp.hidden = !locOtherOpen;
+    if(inp.value !== locCustom) inp.value = locCustom;
+  }
+  function setLocationFromString(s){
+    locSel = ""; locCustom = ""; locOtherOpen = false;
+    document.getElementById("fLocOtherInput").value = "";
+    if(s){
+      var hit = matchLocation(s);
+      if(hit) locSel = hit;
+      else { locCustom = String(s); locOtherOpen = true; }
+    }
+    renderLocation();
+  }
+  document.getElementById("fLocOtherBtn").addEventListener("click", function(){
+    locOtherOpen = !locOtherOpen;
+    if(locOtherOpen){ locSel = ""; }
+    else { locCustom = ""; document.getElementById("fLocOtherInput").value = ""; }
+    renderLocation();
+    if(locOtherOpen) document.getElementById("fLocOtherInput").focus();
+  });
+  document.getElementById("fLocOtherInput").addEventListener("input", function(){
+    locCustom = this.value; locSel = ""; renderLocation(); this.focus();
+  });
+
   function renderForm(state){
     formId = state.id || null;
     var t = formId ? byId(formId) : null;
@@ -2211,7 +2286,7 @@
     setLangFromValue(t ? t.languages : "");
     setSiteFromString(t ? (t.downloadSite||"") : "");
     document.getElementById("fDuration").value = t ? dispDuration(t.duration, t.category) : "";
-    document.getElementById("fDrive").value = t ? (t.drive||"") : "";
+    setLocationFromString(t ? (t.drive||"") : "");
     document.getElementById("fStory").value = t ? (t.story||"") : "";
     formPoster = t ? (t.poster||"") : "";
     document.getElementById("fMBs").value = (t && t.mbs != null && !isNaN(parseFloat(t.mbs))) ? String(t.mbs) : "";
@@ -2272,7 +2347,7 @@
       languages:languagesArray(),
       downloadSite:siteValue(),
       duration:fmtDuration(document.getElementById("fDuration").value, formCat),
-      drive:document.getElementById("fDrive").value.trim(),
+      drive:locationValue(),
       mbs:parseMBs(),
       episodes:parseEpisodes(),
       story:document.getElementById("fStory").value.trim(),
