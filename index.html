@@ -897,6 +897,8 @@
       </div>
       <button class="setbtn" id="btnBackup">⬇️ Backup — Export JSON File</button>
       <button class="setbtn" id="btnRestore">⬆️ Restore — Import JSON File</button>
+      <button class="setbtn" id="btnImport">📥 Import Titles (JSON) — Merge</button>
+      <p class="hint" style="margin:-2px 2px 8px;">Import adds new titles from a JSON file to your existing collection — nothing is replaced or deleted, and titles already in the app (same name + category) are skipped.</p>
       <button class="setbtn" id="btnPdf">📄 Export as PDF</button>
       <h2 class="sec">Security</h2>
       <div class="setrow">
@@ -919,7 +921,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.35</span>
+        <span class="sv">4.36</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -954,6 +956,7 @@
 
   <input type="file" class="hidden" id="posterFile" accept="image/*" />
   <input type="file" class="hidden" id="restoreFile" accept=".json,application/json" />
+  <input type="file" class="hidden" id="importFile" accept=".json,application/json" />
 
   <div class="modal" id="dupModal">
     <div class="mbox">
@@ -3660,6 +3663,98 @@
         toast("Restore complete ✓ — "+titles.length+" titles");
         go({view:"dashboard"}, true);
       }catch(err){ toast("That file is not a valid TitleVault backup."); }
+    };
+    rd.readAsText(file);
+  });
+
+  /* ---------- settings: merge import ----------
+     Import Titles (JSON) MERGES a file of titles into the existing
+     collection — it never replaces, deletes, changes or reorders what
+     is already in the app. A title whose name (case-insensitive,
+     trimmed) AND category match an existing title is skipped as a
+     duplicate; anything else is added as a new title with a fresh id.
+     The file uses the export/prep field names (secondCategory, size,
+     location, downloadWebsites, storyline, quality as an object), so
+     each entry is normalised into the app's stored shape (secondCat,
+     mbs, drive, downloadSite, story, quality string) with sensible
+     defaults for any missing optional field. A file that is not valid
+     JSON, not an array, or holds no usable title (name + category)
+     imports nothing and leaves the data untouched. */
+  function normImportTitle(t){
+    var q = t.quality, qStr = "";
+    if(typeof q === "string"){ qStr = q; }
+    else if(q && typeof q === "object"){
+      qStr = [q.source, q.resolution, q.format].map(function(x){ return String(x == null ? "" : x).trim(); }).filter(function(x){ return !!x; }).join(" ");
+    }
+    var st = String(t.status == null ? "" : t.status).trim().toLowerCase();
+    var status = (st === "todo" || st === "to download" || st === "to-download") ? "todo" : "downloaded";
+    var langs = [];
+    if(Array.isArray(t.languages)){
+      langs = t.languages.map(function(x){ return String(x == null ? "" : x).trim(); }).filter(function(x){ return !!x; });
+    }else if(t.languages){
+      langs = String(t.languages).split(",").map(function(x){ return x.trim(); }).filter(function(x){ return !!x; });
+    }
+    var site = (t.downloadWebsites != null) ? t.downloadWebsites : t.downloadSite;
+    if(Array.isArray(site)) site = site.length ? site[0] : "";
+    var sizeVal = (t.size != null) ? t.size : t.mbs;
+    var mbs = (sizeVal != null && !isNaN(parseFloat(sizeVal))) ? parseFloat(sizeVal) : 0;
+    var eps = parseInt(t.episodes, 10);
+    return {
+      id: uid(),
+      name: String(t.name).trim(),
+      category: String(t.category).trim(),
+      secondCat: String(t.secondCategory != null ? t.secondCategory : (t.secondCat || "")).trim(),
+      genre: String(t.genre || ""),
+      rating: (t.rating == null) ? "" : String(t.rating),
+      channel: String(t.channel || ""),
+      quality: qStr,
+      duration: String(t.duration || ""),
+      drive: String(t.location != null ? t.location : (t.drive || "")),
+      status: status,
+      mbs: mbs,
+      episodes: isNaN(eps) ? 0 : eps,
+      story: String(t.storyline != null ? t.storyline : (t.story || "")),
+      languages: langs,
+      downloadSite: String(site == null ? "" : site),
+      poster: (typeof t.poster === "string" && /^data:image\/(jpeg|png|webp|gif);base64,/.test(t.poster)) ? t.poster : "",
+      rejected: !!t.rejected
+    };
+  }
+  document.getElementById("btnImport").addEventListener("click", function(){
+    document.getElementById("importFile").click();
+  });
+  document.getElementById("importFile").addEventListener("change", function(e){
+    var file = e.target.files[0]; e.target.value = "";
+    if(!file) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      var added = 0, skipped = 0;
+      try{
+        var arr = JSON.parse(rd.result);
+        if(!Array.isArray(arr)) throw new Error("bad");
+        var usable = arr.filter(function(t){
+          return t && typeof t === "object" && String(t.name || "").trim() && String(t.category || "").trim();
+        });
+        if(!usable.length) throw new Error("bad");
+        var seen = {};
+        titles.forEach(function(t){
+          seen[String(t.name || "").trim().toLowerCase() + "|" + String(t.category || "").trim().toLowerCase()] = true;
+        });
+        usable.forEach(function(t){
+          var nt = normImportTitle(t);
+          var key = nt.name.toLowerCase() + "|" + nt.category.toLowerCase();
+          if(seen[key]){ skipped++; return; }
+          seen[key] = true;
+          titles.push(nt);
+          added++;
+        });
+      }catch(err){
+        toast("Invalid import file — nothing imported.");
+        return;
+      }
+      if(added) save(titles);
+      toast("Imported " + added + " titles, skipped " + skipped + " duplicates.");
+      if(added) go({view:"dashboard"}, true);
     };
     rd.readAsText(file);
   });
