@@ -494,6 +494,7 @@
   .scard .sn{font-weight:700;}
   .scard .sm{font-size:13px;color:var(--muted);margin-top:2px;}
   .scard .sm .r{color:var(--gold);font-weight:700;}
+  .scard .ss{font-size:12px;color:var(--muted);margin-top:2px;}
 
   /* settings */
   .setrow{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:8px;min-height:48px;}
@@ -929,7 +930,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.47</span>
+        <span class="sv">4.48</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -3776,16 +3777,19 @@
     var q = sInput.value.trim().toLowerCase();
     var box = document.getElementById("searchResults");
     if(!q){ box.innerHTML = '<div class="empty">Type a name to search all categories.</div>'; return; }
-    var res = titles.filter(function(t){ return !t.rejected && t.name.toLowerCase().indexOf(q) > -1; });
+    var res = titles.filter(function(t){ return t.name.toLowerCase().indexOf(q) > -1; });
     res.sort(byName);
     if(!res.length){ box.innerHTML = '<div class="empty">No results found.</div>'; return; }
     box.innerHTML = res.map(function(t){
       /* Subtitle: "Category · Rating · Size" — the Size segment (same
          fmtGB as the category list: stored MBs / 1024) is added only
          when the title has a positive size; with no size the line
-         stays exactly "Category · Rating", no dangling separator. */
+         stays exactly "Category · Rating", no dangling separator.
+         Status line below it: Downloaded / To Download / Rejected,
+         so every status is visible in Search. */
       var sz = titleMB(t) > 0 ? ' · ' + esc(fmtGB(titleMB(t))) : '';
-      return '<div class="scard" data-id="'+t.id+'" role="button" tabindex="0"><div class="sn">'+esc(t.name)+'</div><div class="sm">'+esc(t.category)+(t.rating?' · <span class="r">'+esc(t.rating)+'</span>':'')+sz+'</div></div>';
+      var st = t.rejected ? 'Rejected' : (isTodo(t) ? 'To Download' : 'Downloaded');
+      return '<div class="scard" data-id="'+t.id+'" role="button" tabindex="0"><div class="sn">'+esc(t.name)+'</div><div class="sm">'+esc(t.category)+(t.rating?' · <span class="r">'+esc(t.rating)+'</span>':'')+sz+'</div><div class="ss">Status: '+st+'</div></div>';
     }).join("");
     box.querySelectorAll(".scard").forEach(function(c){
       c.addEventListener("click", function(){ go({view:"detail", id:c.getAttribute("data-id")}); });
