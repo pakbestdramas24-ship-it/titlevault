@@ -927,7 +927,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.41</span>
+        <span class="sv">4.42</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -2215,21 +2215,35 @@
        value is never rewritten (it normalizes itself on the next save). */
     var m0 = /^0:(\d{1,2})\s*(min\s*\/\s*epi|hrs?)?\s*$/i.exec(v);
     if(m0){
-      var mm = String(parseInt(m0[1], 10));
-      return mm + (isSeasonCat(cat) ? " min/epi" : " min");
+      var mm0 = String(parseInt(m0[1], 10));
+      return mm0 + (isSeasonCat(cat) ? " min/epi" : " min");
     }
+    /* Seasons are always plain minutes per episode: "1:00 min/epi"
+       reads wrong — an hours:minutes value with a "min" suffix.
+       Convert any hours:minutes value to total minutes
+       ("60 min/epi", "65 min/epi", "120 min/epi"), and a bare
+       hours value ("2 Hrs", "2 Hrs/epi") the same way. Movies
+       keep "H:MM Hrs". */
     if(isSeasonCat(cat)){
+      var hm = /^(\d+):(\d{1,2})\s*(min\s*\/\s*epi|hrs?(\s*\/\s*epi)?)?\s*$/i.exec(v);
+      if(hm){
+        var total = parseInt(hm[1], 10) * 60 + parseInt(hm[2], 10);
+        return total + " min/epi";
+      }
+      var hrsOnly = /^(\d+(?:\.\d+)?)\s*hrs?(\s*\/\s*epi)?\s*$/i.exec(v);
+      if(hrsOnly){
+        return Math.round(parseFloat(hrsOnly[1]) * 60) + " min/epi";
+      }
       if(/min\s*\/\s*epi\s*$/i.test(v)) return v.replace(/\s*min\s*\/\s*epi\s*$/i, " min/epi");
-      if(/hrs?\s*\/\s*epi\s*$/i.test(v)) return v.replace(/\s*hrs?\s*\/\s*epi\s*$/i, " min/epi");
-      if(/hrs?\s*$/i.test(v)) return v.replace(/\s*hrs?\s*$/i, " min/epi");
     }
     return v;
   }
   /* Duration auto-format: "1:37" becomes "1:37 Hrs", a bare number ("10")
-     becomes "10 Hrs"; for a Seasons category the suffix is " min/epi"
-     instead ("49 min/epi"). A sub-hour "0:37" becomes "37 min/epi" (never
-     "0:37"). A value already carrying a suffix is only normalized once
-     (old "Hrs/epi" becomes "min/epi"), never doubled. */
+     becomes "10 Hrs"; for a Seasons category the value is always plain
+     minutes per episode ("49 min/epi", "1:00" becomes "60 min/epi", never
+     "1:00 min/epi"). A sub-hour "0:37" becomes "37 min/epi" (never
+     "0:37"). A value already carrying a suffix is only normalized once,
+     never doubled. */
   function fmtDuration(v, cat){
     v = String(v == null ? "" : v).trim();
     if(!v) return "";
@@ -3026,9 +3040,9 @@
   function tvmazeRuntimeText(mins){
     mins = parseInt(mins, 10);
     if(isNaN(mins) || mins <= 0) return "";
-    var h = Math.floor(mins / 60), mm = mins % 60;
-    if(h === 0) return mm + " min/epi";
-    return h + ":" + (mm < 10 ? "0" : "") + mm + " min/epi";
+    /* TVMaze is TV-only, so this is always per-episode: plain
+       minutes ("60 min/epi", never "1:00 min/epi"). */
+    return mins + " min/epi";
   }
   function fetchTvmazeRuntime(rawName, imdbID, yearHint, done, resolvedTitle){
     /* Prefer the OMDb-RESOLVED title for the TVMaze search, exactly
@@ -3565,9 +3579,13 @@
     if(!m) return "";
     var mins = parseInt(m[0], 10);
     if(isNaN(mins) || mins <= 0) return "";
+    /* Seasons are always plain minutes per episode ("60 min/epi",
+       never "1:00 min/epi" - an hours:minutes value with a "min"
+       suffix reads wrong). Movies keep hours:minutes ("2:28 Hrs"). */
+    if(isSeasonCat(cat)) return mins + " min/epi";
     var h = Math.floor(mins / 60), mm = mins % 60;
-    if(h === 0) return mm + (isSeasonCat(cat) ? " min/epi" : " min");
-    return h + ":" + (mm < 10 ? "0" : "") + mm + (isSeasonCat(cat) ? " min/epi" : " Hrs");
+    if(h === 0) return mm + " min";
+    return h + ":" + (mm < 10 ? "0" : "") + mm + " Hrs";
   }
   var omdbBusy = false;
   function pickOmdbResult(item, key, autoLabel){
