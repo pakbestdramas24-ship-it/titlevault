@@ -517,15 +517,18 @@
   .paper .ps{font-size:13px;font-weight:700;color:#3c4356;margin-top:2px;}
   .paper .pg{font-size:11px;color:#7a8199;margin-top:1px;}
   .paper .prule{height:3px;background:var(--gold);border-radius:2px;margin:9px 0 0;}
-  .ptable{width:100%;border-collapse:collapse;margin-top:9px;font-size:11px;table-layout:fixed;}
+  .ptable{width:100%;border-collapse:collapse;margin-top:9px;font-size:10px;table-layout:fixed;}
   .ptable th,.ptable td{border:1px solid #d8dce8;padding:5px 6px;text-align:left;vertical-align:top;word-break:normal;overflow-wrap:break-word;line-height:1.3;}
   .ptable th{background:var(--gold);color:var(--gold-t);font-weight:800;font-size:11.5px;white-space:nowrap;}
   .ptable td.nowrap{white-space:nowrap;}
   .ptable tr.alt td{background:#f8f9fc;}
   .ptable tr.pg-row td{background:#eef0f6;font-weight:800;}
   .ptable td.pr{color:#a9760a;font-weight:700;}
-  .ptable td .pch{display:flex;flex-direction:column;align-items:flex-start;gap:3px;}
-  .ptable td .pch .pn{min-width:0;}
+  .ptable td .pch{display:flex;flex-direction:row;align-items:center;gap:5px;}
+  .ptable td .pch .pn{min-width:0;white-space:nowrap;}
+  .ptable td .pch .ch-slot{width:24px;height:18px;}
+  .ptable td .pch .ch-slot .ch-img{max-width:20px;max-height:14px;}
+  .ptable td .pch .ch-slot .ch-badge{font-size:10px;}
   .paper .ptot{margin-top:9px;font-weight:800;font-size:13px;text-align:right;}
   .paper .pempty{padding:16px 6px 8px;text-align:center;color:#7a8199;font-size:13px;}
 
@@ -925,7 +928,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.45</span>
+        <span class="sv">4.46</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -3937,7 +3940,7 @@
     if(!total){
       html += '<div class="pempty">No titles found.</div>';
     }else{
-      html += '<table class="ptable"><colgroup><col style="width:26%"><col style="width:18%"><col style="width:16%"><col style="width:12%"><col style="width:28%"></colgroup>'
+      html += '<table class="ptable"><colgroup><col style="width:25%"><col style="width:15%"><col style="width:16%"><col style="width:12%"><col style="width:32%"></colgroup>'
         + '<thead><tr><th>Name</th><th>Genre</th><th>Rating</th><th>Size</th><th>Channel</th></tr></thead><tbody>';
       groups.forEach(function(g){
         if(!sel) html += '<tr class="pg-row"><td colspan="5">'+esc(g.cat)+' ('+g.items.length+')</td></tr>';
