@@ -925,7 +925,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.43</span>
+        <span class="sv">4.44</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1114,6 +1114,17 @@
     }catch(e){ return seed(); }
   }
   function save(arr){ try{ localStorage.setItem(KEY, JSON.stringify(arr)); }catch(e){ toast("Storage full — poster may be too large."); } }
+  /* One-time wipe (v4.44): the user ordered ALL TitleVault data deleted
+     (including the Money Heist seed). On the first load of this version,
+     if any titles are stored, clear them all and remember the wipe ran,
+     so later loads never wipe again and new titles he adds stay. A fresh
+     profile with nothing stored is left alone (it still gets the seed). */
+  try{
+    if(localStorage.getItem(KEY) && !localStorage.getItem("titlevault-wiped-v444")){
+      localStorage.setItem(KEY, "[]");
+      localStorage.setItem("titlevault-wiped-v444", "1");
+    }
+  }catch(e){}
   var titles = load();
 
   function byId(id){ for(var i=0;i<titles.length;i++) if(titles[i].id===id) return titles[i]; return null; }
