@@ -338,6 +338,7 @@
      (ellipsis when long, e.g. "Phone Storage"), like the other rows */
   #view-form .loc-f .dd-val{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   #view-form .loc-f .dd-field{padding-left:6px;padding-right:2px;}
+  #view-form .form-row .fld.loc-f{flex:1.5;}
   /* two fields side by side in one row */
   .form-row{display:flex;gap:5px;align-items:flex-start;}
   .form-row .fld{flex:1;min-width:0;display:flex;flex-direction:column;}
@@ -524,10 +525,10 @@
   .ptable tr.alt td{background:#f8f9fc;}
   .ptable tr.pg-row td{background:#eef0f6;font-weight:800;}
   .ptable td.pr{color:#a9760a;font-weight:700;}
-  .ptable td .pch{display:flex;flex-direction:row;align-items:center;gap:5px;}
-  .ptable td .pch .pn{min-width:0;white-space:nowrap;}
-  .ptable td .pch .ch-slot{width:24px;height:18px;}
-  .ptable td .pch .ch-slot .ch-img{max-width:20px;max-height:14px;}
+  .ptable td .pch{display:flex;flex-direction:row;align-items:center;gap:4px;}
+  .ptable td .pch .pn{min-width:0;}
+  .ptable td .pch .ch-slot{width:20px;height:16px;}
+  .ptable td .pch .ch-slot .ch-img{max-width:16px;max-height:12px;}
   .ptable td .pch .ch-slot .ch-badge{font-size:10px;}
   .paper .ptot{margin-top:9px;font-weight:800;font-size:13px;text-align:right;}
   .paper .pempty{padding:16px 6px 8px;text-align:center;color:#7a8199;font-size:13px;}
@@ -928,7 +929,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.46</span>
+        <span class="sv">4.47</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1117,14 +1118,15 @@
     }catch(e){ return seed(); }
   }
   function save(arr){ try{ localStorage.setItem(KEY, JSON.stringify(arr)); }catch(e){ toast("Storage full — poster may be too large."); } }
-  /* One-time wipe (v4.44): the user ordered ALL TitleVault data deleted
-     (including the Money Heist seed). On the first load of this version,
-     if any titles are stored, clear them all and remember the wipe ran,
-     so later loads never wipe again and new titles he adds stay. A fresh
-     profile with nothing stored is left alone (it still gets the seed). */
+  /* One-time wipe (v4.44, fixed v4.47): the user ordered ALL TitleVault
+     data deleted (including the Money Heist seed). On the first load of
+     this version, if any titles are stored, clear them all. The flag is
+     set on the first load EVEN when there is nothing stored, so a fresh
+     profile (which then seeds Money Heist) never wipes on the next load
+     and titles added in the first session always survive. */
   try{
-    if(localStorage.getItem(KEY) && !localStorage.getItem("titlevault-wiped-v444")){
-      localStorage.setItem(KEY, "[]");
+    if(!localStorage.getItem("titlevault-wiped-v444")){
+      if(localStorage.getItem(KEY)) localStorage.setItem(KEY, "[]");
       localStorage.setItem("titlevault-wiped-v444", "1");
     }
   }catch(e){}
@@ -2530,8 +2532,7 @@
     var dup = null;
     for(var i=0;i<titles.length;i++){
       if(formId && titles[i].id===formId) continue;
-      /* A duplicate is the same name in the SAME category — the same
-         rule the merge Import uses. The same name in a DIFFERENT
+      /* A duplicate is the same name in the SAME category. The same name in a DIFFERENT
          category is a different title (an Indian movie and an English
          series can share a name) and must save without a warning. */
       if(String(titles[i].name||"").trim().toLowerCase()===norm
