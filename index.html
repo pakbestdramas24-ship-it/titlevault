@@ -903,8 +903,6 @@
       </div>
       <button class="setbtn" id="btnBackup">⬇️ Backup — Export JSON File</button>
       <button class="setbtn" id="btnRestore">⬆️ Restore — Import JSON File</button>
-      <button class="setbtn" id="btnImport">📥 Import Titles (JSON) — Merge</button>
-      <p class="hint" style="margin:-2px 2px 8px;">Import adds new titles from a JSON file to your existing collection — nothing is replaced or deleted. Titles already in the app (same name + category) are not duplicated; instead any empty fields on them (like poster) are filled from the file, without overwriting values you already have.</p>
       <button class="setbtn" id="btnPdf">📄 Export as PDF</button>
       <h2 class="sec">Security</h2>
       <div class="setrow">
@@ -927,7 +925,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.42</span>
+        <span class="sv">4.43</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -962,7 +960,6 @@
 
   <input type="file" class="hidden" id="posterFile" accept="image/*" />
   <input type="file" class="hidden" id="restoreFile" accept=".json,application/json" />
-  <input type="file" class="hidden" id="importFile" accept=".json,application/json" />
 
   <div class="modal" id="dupModal">
     <div class="mbox">
@@ -3815,156 +3812,6 @@
         toast("Restore complete ✓ — "+titles.length+" titles");
         go({view:"dashboard"}, true);
       }catch(err){ toast("That file is not a valid TitleVault backup."); }
-    };
-    rd.readAsText(file);
-  });
-
-  /* ---------- settings: merge import ----------
-     Import Titles (JSON) MERGES a file of titles into the existing
-     collection — it never replaces, deletes or reorders what is
-     already in the app, and it never overwrites a value the user
-     already filled. A title whose name (case-insensitive, trimmed)
-     AND category match an existing title is a duplicate: instead of
-     being added again, any field that is EMPTY on the existing title
-     is filled from the imported entry (poster, rating, duration,
-     genre, storyline, episodes, size, location, channel, languages,
-     downloadWebsites, quality, secondCategory). A duplicate that
-     filled at least one field counts as "updated"; one with nothing
-     left to fill counts as "skipped". Anything else is added as a
-     new title with a fresh id. The file uses the export/prep field
-     names (secondCategory, size, location, downloadWebsites,
-     storyline, quality as an object), so each entry is normalised
-     into the app's stored shape (secondCat, mbs, drive,
-     downloadSite, story, quality string) with sensible defaults for
-     any missing optional field. A file that is not valid JSON, not
-     an array, or holds no usable title (name + category) imports
-     nothing and leaves the data untouched. */
-  function normImportTitle(t){
-    var q = t.quality, qStr = "";
-    if(typeof q === "string"){ qStr = q; }
-    else if(q && typeof q === "object"){
-      qStr = [q.source, q.resolution, q.format].map(function(x){ return String(x == null ? "" : x).trim(); }).filter(function(x){ return !!x; }).join(" ");
-    }
-    var st = String(t.status == null ? "" : t.status).trim().toLowerCase();
-    var status = (st === "todo" || st === "to download" || st === "to-download") ? "todo" : "downloaded";
-    var langs = [];
-    if(Array.isArray(t.languages)){
-      langs = t.languages.map(function(x){ return String(x == null ? "" : x).trim(); }).filter(function(x){ return !!x; });
-    }else if(t.languages){
-      langs = String(t.languages).split(",").map(function(x){ return x.trim(); }).filter(function(x){ return !!x; });
-    }
-    var site = (t.downloadWebsites != null) ? t.downloadWebsites : t.downloadSite;
-    if(Array.isArray(site)) site = site.length ? site[0] : "";
-    var sizeVal = (t.size != null) ? t.size : t.mbs;
-    var mbs = (sizeVal != null && !isNaN(parseFloat(sizeVal)) && parseFloat(sizeVal) > 0) ? parseFloat(sizeVal) : 0;
-    var eps = parseInt(t.episodes, 10);
-    if(isNaN(eps) || eps < 0) eps = 0;
-    return {
-      id: uid(),
-      name: String(t.name).trim(),
-      category: String(t.category).trim(),
-      secondCat: String(t.secondCategory != null ? t.secondCategory : (t.secondCat || "")).trim(),
-      genre: String(t.genre || ""),
-      rating: (t.rating == null) ? "" : String(t.rating),
-      channel: String(t.channel || ""),
-      quality: qStr,
-      duration: String(t.duration || ""),
-      drive: String(t.location != null ? t.location : (t.drive || "")),
-      status: status,
-      mbs: mbs,
-      episodes: isNaN(eps) ? 0 : eps,
-      story: String(t.storyline != null ? t.storyline : (t.story || "")),
-      languages: langs,
-      downloadSite: String(site == null ? "" : site),
-      poster: okPoster(t.poster) ? t.poster : "",
-      rejected: !!t.rejected
-    };
-  }
-  document.getElementById("btnImport").addEventListener("click", function(){
-    document.getElementById("importFile").click();
-  });
-  function importIsEmptyStr(v){
-    if(v == null || v === 0) return true;
-    return String(v).trim() === "";
-  }
-  function importIsEmptyNum(v){
-    if(v == null || v === "") return true;
-    var n = parseFloat(v);
-    return isNaN(n) || n === 0;
-  }
-  function importIsEmptyLang(v){
-    if(!v) return true;
-    if(Array.isArray(v)) return !v.some(function(x){ return String(x == null ? "" : x).trim() !== ""; });
-    return String(v).trim() === "";
-  }
-  function importIsEmptyQuality(v){
-    if(v == null || v === 0) return true;
-    if(typeof v === "string") return v.trim() === "";
-    if(typeof v === "object") return [v.source, v.resolution, v.format].every(function(x){ return x == null || String(x).trim() === ""; });
-    return String(v).trim() === "";
-  }
-  /* Fill ONLY the empty fields of `existing` from the normalised
-     imported title `nt`. Returns true when at least one field was
-     filled. A field the user already filled is never overwritten. */
-  function fillEmptyFields(existing, nt){
-    var filled = false;
-    if(importIsEmptyStr(existing.poster) && !importIsEmptyStr(nt.poster)){ existing.poster = nt.poster; filled = true; }
-    if(importIsEmptyStr(existing.rating) && !importIsEmptyStr(nt.rating)){ existing.rating = nt.rating; filled = true; }
-    if(importIsEmptyStr(existing.duration) && !importIsEmptyStr(nt.duration)){ existing.duration = nt.duration; filled = true; }
-    if(importIsEmptyStr(existing.genre) && !importIsEmptyStr(nt.genre)){ existing.genre = nt.genre; filled = true; }
-    if(importIsEmptyStr(existing.story) && !importIsEmptyStr(nt.story)){ existing.story = nt.story; filled = true; }
-    if(importIsEmptyNum(existing.episodes) && !importIsEmptyNum(nt.episodes)){ existing.episodes = nt.episodes; filled = true; }
-    if(importIsEmptyNum(existing.mbs) && !importIsEmptyNum(nt.mbs)){ existing.mbs = nt.mbs; filled = true; }
-    if(importIsEmptyStr(existing.drive) && !importIsEmptyStr(nt.drive)){ existing.drive = nt.drive; filled = true; }
-    if(importIsEmptyStr(existing.channel) && !importIsEmptyStr(nt.channel)){ existing.channel = nt.channel; filled = true; }
-    if(importIsEmptyLang(existing.languages) && !importIsEmptyLang(nt.languages)){ existing.languages = nt.languages.slice(); filled = true; }
-    if(importIsEmptyStr(existing.downloadSite) && !importIsEmptyStr(nt.downloadSite)){ existing.downloadSite = nt.downloadSite; filled = true; }
-    if(importIsEmptyQuality(existing.quality) && !importIsEmptyQuality(nt.quality)){ existing.quality = nt.quality; filled = true; }
-    if(importIsEmptyStr(existing.secondCat) && !importIsEmptyStr(nt.secondCat)){ existing.secondCat = nt.secondCat; filled = true; }
-    return filled;
-  }
-  document.getElementById("importFile").addEventListener("change", function(e){
-    var file = e.target.files[0]; e.target.value = "";
-    if(!file) return;
-    var rd = new FileReader();
-    rd.onload = function(){
-      var added = 0, updated = 0, skipped = 0;
-      try{
-        var arr = JSON.parse(rd.result);
-        if(!Array.isArray(arr)) throw new Error("bad");
-        var usable = arr.filter(function(t){
-          return t && typeof t === "object" && String(t.name || "").trim() && String(t.category || "").trim();
-        });
-        if(!usable.length) throw new Error("bad");
-        var byKey = {};
-        titles.forEach(function(t){
-          var k = String(t.name || "").trim().toLowerCase() + "|" + String(t.category || "").trim().toLowerCase();
-          if(!byKey[k]) byKey[k] = t;
-        });
-        usable.forEach(function(t){
-          var nt = normImportTitle(t);
-          /* A category the app does not have would store a title no
-             list, Dashboard row or PDF group ever shows — skip it and
-             count it, never store an invisible title. */
-          if(CATS.indexOf(nt.category) === -1){ skipped++; return; }
-          var key = nt.name.toLowerCase() + "|" + nt.category.toLowerCase();
-          var existing = byKey[key];
-          if(existing){
-            if(fillEmptyFields(existing, nt)) updated++;
-            else skipped++;
-            return;
-          }
-          byKey[key] = nt;
-          titles.push(nt);
-          added++;
-        });
-      }catch(err){
-        toast("Invalid import file — nothing imported.");
-        return;
-      }
-      if(added || updated) save(titles);
-      toast("Imported " + added + " titles, updated " + updated + ", skipped " + skipped + " duplicates.");
-      if(added || updated) go({view:"dashboard"}, true);
     };
     rd.readAsText(file);
   });
