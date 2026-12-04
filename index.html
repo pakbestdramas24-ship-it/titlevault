@@ -927,7 +927,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.40</span>
+        <span class="sv">4.41</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -2791,7 +2791,12 @@
   }
   function omdbYearMatches(item, year){
     if(!year) return false;
-    return String((item && item.Year) || "").slice(0, 4) === String(year);
+    var y = String((item && item.Year) || "");
+    if(y.slice(0, 4) === String(year)) return true;
+    /* A series year range ("2017–2021"): the typed year can be the
+       final season's year, not only the start year. */
+    var m = y.match(/(\d{4})\s*[–—-]\s*(\d{4})/);
+    return !!(m && m[2] === String(year));
   }
   function rankOmdbResults(res, raw, baseKey){
     var base = baseKey || typedBaseKey(raw);
@@ -2812,7 +2817,14 @@
      exactly one starts-with match fills (the "Baahubali: The
      Beginning" case). Several matches at the winning tier fill only
      when the typed year singles one out ("Dilwale 2015"); "Dilwale"
-     with no year keeps both the 2015 and 1994 films in the list. */
+     with no year keeps both the 2015 and 1994 films in the list. A
+     typed year is a HARD match for a MOVIE: a lone exact movie from
+     the wrong year never auto-fills - a starts-with title with the
+     right year is tried instead, and with no right-year title at all
+     the list is shown, never a wrong-year poster. A series keeps the
+     old behaviour (the year can be a season year, not the series
+     start year), except the season path below already handles
+     S-markers. */
   function pickAutoFill(ranked, raw, baseKey){
     var base = baseKey || typedBaseKey(raw);
     if(!base) return null;
@@ -2824,14 +2836,29 @@
       else if(t === 1) starts.push(item);
     });
     function unique(list){
-      if(list.length === 1) return list[0];
+      if(list.length === 1){
+        var it = list[0];
+        /* Movies: a typed year must match. A lone exact movie from the
+           wrong year is a wrong poster and a wrong entry. Series keep
+           the old behaviour - the typed year can be a season year, not
+           the series start year, so it never blocks a series pick. */
+        if(year && String((it && it.Type) || "").toLowerCase() === "movie" && !omdbYearMatches(it, year)) return null;
+        return it;
+      }
       if(list.length > 1 && year){
         var m = list.filter(function(it){ return omdbYearMatches(it, year); });
         if(m.length === 1) return m[0];
       }
       return null;
     }
-    if(exact.length) return unique(exact);
+    if(exact.length){
+      var e = unique(exact);
+      if(e) return e;
+      /* No exact title carries the typed year - a starts-with title
+         with the right year beats the wrong-year exact title. */
+      if(year) return unique(starts);
+      return null;
+    }
     return unique(starts);
   }
   /* Season-aware Auto Fetch (async): when the typed name carries a
@@ -3236,12 +3263,14 @@
            a Seasons category with type=series; a category that is
            neither (Pakistani Dramas, Cartoons) passes no type and
            keeps the old unfiltered search.
-       (b) LANGUAGE: when several strong candidates remain, the
-           one whose Language matches the category wins — Indian
-           -> Hindi, Pakistani -> Urdu, Turkish -> Turkish,
-           English -> English. No language match anywhere -> the
-           normal name-based pick, exactly as before; the fetch
-           never fails and never shows nothing because of this.
+       (b) REGION: when several strong candidates remain, only the
+           ones from the category's region can auto-fill - Indian
+           categories take Indian results only, Pakistani categories
+           take Pakistani results only, English and Turkish
+           categories take every result EXCEPT Indian/Pakistani
+           ones, and Cartoons take everything. No region match at
+           all -> no auto-fill and no wrong entry; the ranked list
+           is shown for a manual pick instead.
      No Category picked -> both layers are off and the behavior is
      exactly what it was before. */
   function catOmdbType(cat){
@@ -3252,30 +3281,69 @@
     if(isSeasonCat(cat)) return "series";
     return "";
   }
-  function catPrefLang(cat){
+  /* Region rule for Auto Fetch (his order, v4.41): the form's Category
+     decides WHERE the fetch looks.
+       Indian Movies / Indian Movies Series / Indian Seasons
+         -> ONLY Indian results (Country India, or Language Hindi)
+       Pakistani Movies / Pakistani Dramas
+         -> ONLY Pakistani results (Country Pakistan, or Language Urdu)
+       English Movies / English Movies Series / English Seasons /
+       Turkish Seasons
+         -> everywhere EXCEPT Indian/Pakistani results
+       Cartoons / no Category -> everywhere, no restriction
+     (Japan, China, Russia, America, Spanish, Italian and all other
+     content is found by the "everywhere" rule - nothing about them
+     is restricted. "Dramas" is the Pakistani Dramas category.)
+     The region governs ONLY the auto-fill pick: when nothing
+     auto-fills, the ranked pick-list still shows ALL candidates, as
+     before, and a title he picks by hand fills exactly as before.
+     No Category picked -> the rule is off and the behavior is
+     exactly what it was before. */
+  function catRegionMode(cat){
     if(!cat) return "";
-    if(cat === "Indian Movies" || cat === "Indian Movies Series" || cat === "Indian Seasons") return "Hindi";
-    if(cat === "Pakistani Movies" || cat === "Pakistani Dramas") return "Urdu";
-    if(cat === "Turkish Seasons") return "Turkish";
-    if(cat === "English Movies" || cat === "English Movies Series" || cat === "English Seasons") return "English";
+    if(cat === "Indian Movies" || cat === "Indian Movies Series" || cat === "Indian Seasons") return "indian";
+    if(cat === "Pakistani Movies" || cat === "Pakistani Dramas") return "pakistani";
+    if(cat === "English Movies" || cat === "English Movies Series" || cat === "English Seasons" || cat === "Turkish Seasons") return "exclude-indo-pak";
     return "";
   }
-  /* Details lookup for the LANGUAGE of the top candidates only
-     (the search endpoint carries no Language field): one &i= call
-     per candidate, failures simply leave that candidate's language
-     unknown. done(map) maps imdbID -> the Language string ("" when
-     unknown). */
-  function fetchCandidateLanguages(key, items, done){
+  /* OMDb's Language and Country fields are comma-separated
+     ("English, Hindi", "India, USA"): a value matches only as a
+     whole entry. */
+  function fieldHas(listStr, val){
+    if(!listStr || !val) return false;
+    var parts = String(listStr).split(",");
+    for(var i = 0; i < parts.length; i++){
+      if(parts[i].trim().toLowerCase() === val.toLowerCase()) return true;
+    }
+    return false;
+  }
+  function isIndianRegion(r){
+    if(!r) return false;
+    return fieldHas(r.country, "India") || fieldHas(r.lang, "Hindi");
+  }
+  function isPakistaniRegion(r){
+    if(!r) return false;
+    return fieldHas(r.country, "Pakistan") || fieldHas(r.lang, "Urdu");
+  }
+  /* Details lookup for the REGION of the top candidates only
+     (the search endpoint carries no Language or Country field): one
+     &i= call per candidate, failures simply leave that candidate's
+     region unknown. done(map) maps imdbID -> {lang, country}
+     ("" when unknown). */
+  function fetchCandidateRegions(key, items, done){
     var map = {};
     var remaining = items.length;
     if(!remaining){ done(map); return; }
     var finished = false;
     items.forEach(function(it){
-      map[it.imdbID] = "";
+      map[it.imdbID] = { lang: "", country: "" };
       omdbFetch("https://www.omdbapi.com/?apikey=" + encodeURIComponent(key)
         + "&i=" + encodeURIComponent(it.imdbID))
       .then(function(d){
-        if(d && d.Language && d.Language !== "N/A") map[it.imdbID] = String(d.Language);
+        if(d){
+          if(d.Language && d.Language !== "N/A") map[it.imdbID].lang = String(d.Language);
+          if(d.Country && d.Country !== "N/A") map[it.imdbID].country = String(d.Country);
+        }
       })
       .catch(function(){})
       .then(function(){
@@ -3284,17 +3352,6 @@
       });
     });
   }
-  /* OMDb's Language field is comma-separated ("English, Hindi"):
-     the preferred language matches only as a whole entry. */
-  function langMatches(langStr, pref){
-    if(!langStr || !pref) return false;
-    var parts = String(langStr).split(",");
-    for(var i = 0; i < parts.length; i++){
-      if(parts[i].trim().toLowerCase() === pref.toLowerCase()) return true;
-    }
-    return false;
-  }
-
   function startOmdbSearch(){
     var nameEl = document.getElementById("fName");
     var raw = nameEl.value.trim();
@@ -3302,11 +3359,10 @@
     var key = getOmdbKey();
     if(!key){ toast("Add your free OMDb key in Settings to search online."); return; }
     /* Category-aware fetch: snapshot the form's Category NOW, at
-       tap time — the type filter goes on every search attempt
+       tap time - the type filter goes on every search attempt
        below (year retry and alias/suffix fallbacks included), and
-       the language preference steers only the auto-fill pick. */
+       the region rule steers only the auto-fill pick. */
     var fetchType = catOmdbType(formCat);
-    var prefLang = catPrefLang(formCat);
     var q = cleanOmdbQuery(raw);
     var year = parseYearFromName(raw);
     openOmdbModal(q);
@@ -3325,17 +3381,21 @@
     var terms = omdbSearchTerms(raw);
     var ti = 0, yearTried = false;
     /* The auto-fill decision for one term's ranked results, with
-       the category LANGUAGE preference layered on top (see
-       catPrefLang): with a preferred language and more than one
-       candidate, the top candidates (up to 3) are detail-fetched
-       and the language-matching ones — kept in ranked order — get
-       the auto-fill decision FIRST. A language pick that resolves
-       fills directly; no language match at all, or a language
-       subset that still cannot decide, falls back to the normal
-       name-based decision on the full ranked list. Only the
-       auto-fill pick is affected: when nothing auto-fills, the
-       ranked pick-list still shows ALL candidates, as before. */
-    function decideWithLanguage(ranked, baseKey){
+       the category REGION rule layered on top (see catRegionMode):
+       the top candidates (up to 5) are detail-fetched and ONLY the
+       ones from the right region get the auto-fill decision - Indian
+       categories take Indian results only, Pakistani categories
+       take Pakistani results only, English/Turkish categories take
+       every result except Indian/Pakistani ones. The region is
+       checked even for a single candidate: one wrong-region result
+       never auto-fills just because it is the only one. A region
+       pick that resolves fills directly. No region match at all, or
+       a region subset that still cannot decide, shows the ranked
+       list for a manual pick - it NEVER falls back to a
+       wrong-region title. Only the auto-fill pick is affected:
+       when nothing auto-fills, the ranked pick-list still shows
+       ALL candidates, as before. */
+    function decideWithRegion(ranked, baseKey){
       function finishPick(auto){
         if(auto){
           var ay = String(auto.Year || "").slice(0, 4);
@@ -3344,21 +3404,39 @@
         }
         renderOmdbResults(ranked.slice(0, 5), key);
       }
-      if(!prefLang || ranked.length < 2){
+      var mode = catRegionMode(formCat);
+      if(!mode){
         pickAutoFillAsync(ranked, raw, key, finishPick, baseKey);
         return;
       }
-      var top = ranked.slice(0, 3);
-      fetchCandidateLanguages(key, top, function(map){
-        var langRanked = top.filter(function(it){ return langMatches(map[it.imdbID], prefLang); });
-        if(!langRanked.length){
-          pickAutoFillAsync(ranked, raw, key, finishPick, baseKey);
+      /* The region is checked even for a single candidate: one
+         wrong-region result must never auto-fill just because it is
+         the only one ("Dilwale" 2015 in English Movies is still a
+         Hindi film). */
+      var top = ranked.slice(0, 5);
+      fetchCandidateRegions(key, top, function(map){
+        var eligible;
+        if(mode === "indian"){
+          eligible = top.filter(function(it){ return isIndianRegion(map[it.imdbID]); });
+        }else if(mode === "pakistani"){
+          eligible = top.filter(function(it){ return isPakistaniRegion(map[it.imdbID]); });
+        }else{
+          /* exclude-indo-pak: a candidate whose region is UNKNOWN
+             stays eligible - OMDb leaves Language/Country blank for
+             some titles, and an unknown region is not an
+             Indian/Pakistani one. */
+          eligible = top.filter(function(it){
+            var r = map[it.imdbID];
+            return !isIndianRegion(r) && !isPakistaniRegion(r);
+          });
+        }
+        if(!eligible.length){
+          /* No candidate in this region: no auto-fill, no wrong
+             entry - the ranked list is shown for a manual pick. */
+          renderOmdbResults(ranked.slice(0, 5), key);
           return;
         }
-        pickAutoFillAsync(langRanked, raw, key, function(auto){
-          if(auto){ finishPick(auto); return; }
-          pickAutoFillAsync(ranked, raw, key, finishPick, baseKey);
-        }, baseKey);
+        pickAutoFillAsync(eligible, raw, key, finishPick, baseKey);
       });
     }
     function advance(){
@@ -3411,7 +3489,7 @@
            auto-fills for "… 2026 S04". */
         var baseKey = normTitleKey(term);
         var ranked = rankOmdbResults(found, raw, baseKey);
-        decideWithLanguage(ranked, baseKey);
+        decideWithRegion(ranked, baseKey);
       }).catch(function(){
         closeOmdbModal();
         toast("Could not fetch \u2014 check your internet and key.");
