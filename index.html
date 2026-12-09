@@ -933,7 +933,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.50</span>
+        <span class="sv">4.51</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1098,6 +1098,19 @@
   var KEY = "titlevault-v1";
   var TKEY = "titlevault-theme";
 
+  /* Quality is stored as ONE string (the picked parts joined by a
+     space). An old backup can carry it as an object instead; turning
+     that into a string directly gives "[object Object]" on the Detail
+     page. Join an object's readable values instead, and return "" when
+     there is nothing readable, so the row hides like any empty field. */
+  function qualityText(q){
+    if(q == null) return "";
+    if(typeof q === "string") return q.trim();
+    if(Array.isArray(q)) return q.map(function(x){ return qualityText(x); }).filter(function(x){ return !!x; }).join(" ");
+    if(typeof q === "object") return Object.keys(q).map(function(k){ return qualityText(q[k]); }).filter(function(x){ return !!x; }).join(" ");
+    return String(q).trim();
+  }
+
   function seed(){
     return [{ id:"seed-money-heist", name:"Money Heist 2018 S01", category:"English Seasons",
       genre:"Crime, Thriller", rating:"9.2/10", channel:"Netflix", quality:"Webdl mp4",
@@ -1105,6 +1118,7 @@
   }
   function load(){
     try{
+      var cleanedAny = false;
       var raw = localStorage.getItem(KEY);
       if(!raw){ var s = seed(); save(s); return s; }
       var arr = JSON.parse(raw);
@@ -1112,13 +1126,18 @@
       /* Drop entries that can never render (no usable name/category):
          one corrupt record must not crash Search or the lists, which
          read t.name / t.category on every title. */
-      return arr.filter(function(t){
+      var cleaned = arr.filter(function(t){
         return t && String(t.name == null ? "" : t.name).trim() && String(t.category == null ? "" : t.category).trim();
       }).map(function(t){
         if(typeof t.name !== "string") t.name = String(t.name);
         if(typeof t.category !== "string") t.category = String(t.category);
+        if(t.quality != null && typeof t.quality !== "string"){ t.quality = qualityText(t.quality); cleanedAny = true; }
         return t;
       });
+      /* Persist the cleanup once, so a stored object quality does not
+         sit in the backup file or localStorage after the first load. */
+      if(cleanedAny){ try{ localStorage.setItem(KEY, JSON.stringify(cleaned)); }catch(e){} }
+      return cleaned;
     }catch(e){ return seed(); }
   }
   function save(arr){ try{ localStorage.setItem(KEY, JSON.stringify(arr)); }catch(e){ toast("Storage full — poster may be too large."); } }
@@ -1572,7 +1591,8 @@
     var rows = [];
     if(String(t.genre || "").trim()) rows.push(["Genre", t.genre]);
     if(String(t.channel || "").trim()) rows.push(["Channel", t.channel]);
-    if(String(t.quality || "").trim()) rows.push(["Quality", t.quality]);
+    var qTxt = qualityText(t.quality);
+    if(qTxt) rows.push(["Quality", qTxt]);
     if(String(t.rating || "").trim()) rows.push(["Rating", t.rating, true]);
     var durTxt = dispDuration(t.duration, t.category);
     if(String(durTxt || "").trim()) rows.push(["Duration", durTxt]);
@@ -3932,7 +3952,7 @@
         if(!Array.isArray(arr)) throw new Error("bad");
         titles = arr.filter(function(t){ return t && t.name && CATS.indexOf(t.category)>-1; }).map(function(t){
           return { id:t.id||uid(), name:String(t.name), category:t.category,
-            genre:t.genre||"", rating:t.rating||"", channel:t.channel||"", quality:t.quality||"",
+            genre:t.genre||"", rating:t.rating||"", channel:t.channel||"", quality:qualityText(t.quality),
             duration:t.duration||"", drive:t.drive||"", status:t.status==="todo" ? "todo" : "downloaded", mbs:(t.mbs!=null && !isNaN(parseFloat(t.mbs))) ? parseFloat(t.mbs) : null, episodes:(t.episodes!=null && !isNaN(parseInt(t.episodes, 10))) ? parseInt(t.episodes, 10) : null, story:t.story||"",
             languages:(Array.isArray(t.languages) ? t.languages : (t.languages ? String(t.languages).split(",") : [])).map(function(x){ return String(x == null ? "" : x).trim(); }).filter(function(x){ return !!x; }),
             downloadSite:t.downloadSite||"", secondCat:t.secondCat||"",
