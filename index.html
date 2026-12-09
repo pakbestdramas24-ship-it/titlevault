@@ -122,9 +122,10 @@
   .dtable{margin:0 6px;}
   .dtable .drow{padding:6px 10px;min-height:36px;gap:6px;}
   .dtable .nm{font-size:13px;line-height:1.25;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;}
-  .dtable .qty{min-width:32px;font-size:13.5px;}
+  .dtable .qty{min-width:32px;font-size:13.5px;margin-right:12px;}
   .drow .gbs{min-width:76px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}
   .dtable .gbs{font-size:12px;min-width:52px;}
+  .dtable .drow:not(.dhead) .gbs{color:var(--green);}
   .dhead .nm{font-size:12.5px;}
   .dhead .qty,.dhead .gbs{font-size:11px;}
   .drow.total .nm{font-size:13px;}
@@ -137,7 +138,8 @@
   .drow.rejected .nm{color:var(--red);font-weight:700;}
   .drow.rejected .qty{color:var(--red);}
   .drow.listrow{margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);}
-  .drow.listrow .nm{font-weight:700;}
+  .drow.listrow .nm{color:var(--gold);font-weight:700;}
+  .drow.listrow .qty{color:var(--gold);}
   .chev{color:var(--faint);font-size:15px;}
 
   /* list table */
@@ -248,6 +250,7 @@
   .frow{display:grid;grid-template-columns:80px minmax(0,1fr);gap:4px;font-size:13px;line-height:1.22;min-width:0;align-items:start;}
   .frow .fl{width:auto;color:var(--muted);font-weight:600;font-size:11.5px;line-height:1.22;word-break:normal;overflow-wrap:normal;}
   .frow .fl.wide{width:auto;}
+  .frow.wide{grid-template-columns:104px minmax(0,1fr);}
   .frow .fv{min-width:0;font-weight:600;word-break:normal;overflow-wrap:normal;hyphens:none;}
   .frow .fv.gold{color:var(--gold);}
   .story{margin-top:14px;}
@@ -930,7 +933,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.48</span>
+        <span class="sv">4.49</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1090,7 +1093,7 @@
   var Q_RES = ["480p","720p","1080p","2160p (4K)","4K HDR"];
   var Q_FORMATS = ["mp4","mkv","avi","x264","x265 (HEVC)"];
   var LANGUAGES = ["English","Hindi","Urdu","Punjabi","Turkish","Pashto","Sindhi","Balochi","Arabic","Persian","Bengali","Tamil","Telugu","Malayalam","Kannada","Marathi","Gujarati","French","Spanish","German","Korean","Japanese","Chinese","Russian","Italian","Portuguese"];
-  var DOWNLOAD_SITES = ["YTS","1337x","The Pirate Bay","TorrentGalaxy","LimeTorrents","EZTV","123Movies","FMovies","Movies2Watch","Filmyzilla","9xmovies","KatMovieHD","Vegamovies","MoviesFlix","HDMovie2","TamilRockers","YouTube","Internet Archive"];
+  var DOWNLOAD_SITES = ["YTS","1337x","The Pirate Bay","TorrentGalaxy","LimeTorrents","EZTV","123Movies","FMovies","Movies2Watch","Filmyzilla","9xmovies","KatMovieHD","Vegamovies","MoviesFlix","HDMovie2","TamilRockers","YouTube","Internet Archive","WorldFree4u"];
   var LOCATIONS = ["1 TB","2 TB","500 GB","256 GB","128 GB","Google Drive","Google Cloud","OneDrive","Dropbox","External HDD","USB","Phone Storage","SD Card"];
   var KEY = "titlevault-v1";
   var TKEY = "titlevault-theme";
@@ -1279,9 +1282,9 @@
     CATS.forEach(function(c){
       var n = count(c); total += n;
       var mb = catMB(c); totalMB += mb;
-      html += '<div class="drow" data-cat="'+esc(c)+'" role="button" tabindex="0"><span class="nm">'+esc(c)+'</span><span class="qty">'+n+'</span><span class="gbs">'+fmtGB(mb)+'</span><span class="chev">›</span></div>';
+      html += '<div class="drow" data-cat="'+esc(c)+'" role="button" tabindex="0"><span class="nm">'+esc(c)+'</span><span class="qty">'+(n > 0 ? n : "—")+'</span><span class="gbs">'+(mb > 0 ? fmtGB(mb) : "—")+'</span><span class="chev">›</span></div>';
     });
-    html += '<div class="drow total"><span class="nm">Total</span><span class="qty">'+total+'</span><span class="gbs">'+fmtGB(totalMB)+'</span></div>';
+    html += '<div class="drow total"><span class="nm">Total</span><span class="qty">'+(total > 0 ? total : "—")+'</span><span class="gbs">'+(totalMB > 0 ? fmtGB(totalMB) : "—")+'</span></div>';
     var dt = document.getElementById("dashTable");
     dt.innerHTML = html;
     dt.querySelectorAll(".drow[data-cat]").forEach(function(r){
@@ -1289,8 +1292,10 @@
       r.addEventListener("click", open);
       r.addEventListener("keydown", function(e){ if(e.key==="Enter") open(); });
     });
-    document.getElementById("rejQty").textContent = titles.filter(function(t){return t.rejected;}).length;
-    document.getElementById("listQty").textContent = titles.filter(function(t){ return isTodo(t) && !t.rejected; }).length;
+    var rejN = titles.filter(function(t){return t.rejected;}).length;
+    var listN = titles.filter(function(t){ return isTodo(t) && !t.rejected; }).length;
+    document.getElementById("rejQty").textContent = rejN > 0 ? rejN : "—";
+    document.getElementById("listQty").textContent = listN > 0 ? listN : "—";
   }
   document.getElementById("dashRejected").addEventListener("click", function(){ go({view:"rejected"}); });
   document.getElementById("dashList").addEventListener("click", function(){ go({view:"all"}); });
@@ -1560,10 +1565,17 @@
     document.getElementById("dPoster").innerHTML = posterHTML(t);
     bindPosterFallback(document.getElementById("dPoster"));
     document.getElementById("dName").textContent = t.name;
-    var rows = [
-      ["Genre", t.genre], ["Channel", t.channel], ["Quality", t.quality],
-      ["Rating", t.rating, true], ["Duration", dispDuration(t.duration, t.category)]
-    ];
+    /* Empty fields are HIDDEN on the Detail page (his order
+       2026-12-09) — no more "—" rows for Genre / Channel / Quality /
+       Rating / Duration / Location / Size. Category and Status always
+       have a value, so they always show. */
+    var rows = [];
+    if(String(t.genre || "").trim()) rows.push(["Genre", t.genre]);
+    if(String(t.channel || "").trim()) rows.push(["Channel", t.channel]);
+    if(String(t.quality || "").trim()) rows.push(["Quality", t.quality]);
+    if(String(t.rating || "").trim()) rows.push(["Rating", t.rating, true]);
+    var durTxt = dispDuration(t.duration, t.category);
+    if(String(durTxt || "").trim()) rows.push(["Duration", durTxt]);
     var epN = parseInt(t.episodes, 10);
     if(!isNaN(epN) && epN > 0) rows.push(["Episodes", String(epN)]);
     rows.push(["Category", t.category]);
@@ -1576,9 +1588,9 @@
     }
     if(langArr.length) rows.push(["Languages", langArr.join(", "), false, true]);
     if(String(t.downloadSite || "").trim()) rows.push(["Download Site", t.downloadSite, false, true]);
-    rows.push(
-      ["Status", isTodo(t) ? "To Download" : "Downloaded"], ["Location", t.drive], ["Size", fmtMBs(t)]
-    );
+    rows.push(["Status", isTodo(t) ? "To Download" : "Downloaded"]);
+    if(String(t.drive || "").trim()) rows.push(["Location", t.drive]);
+    if(titleMB(t) > 0) rows.push(["Size", fmtMBs(t)]);
     document.getElementById("dFields").innerHTML = rows.map(function(r){
       if(r[0]==="Channel" && r[1]){
         return '<div class="frow"><span class="fl">Channel</span><span class="fv ch-fv">'+chSlotHTML(r[1], true)+'<span>'+esc(r[1])+'</span></span></div>';
@@ -1586,7 +1598,7 @@
       if(r[0]==="Download Site" && r[1]){
         return '<div class="frow"><span class="fl wide">Download Site</span><span class="fv dl-fv">'+dlSlotHTML(r[1], true)+'<span>'+esc(r[1])+'</span></span></div>';
       }
-      return '<div class="frow"><span class="fl'+(r[3]?' wide':'')+'">'+r[0]+'</span><span class="fv'+(r[2]?' gold':'')+'">'+esc(r[1]||"—")+'</span></div>';
+      return '<div class="frow'+(r[3]?' wide':'')+'"><span class="fl'+(r[3]?' wide':'')+'">'+r[0]+'</span><span class="fv'+(r[2]?' gold':'')+'">'+esc(r[1]||"—")+'</span></div>';
     }).join("");
     document.querySelectorAll("#dFields .ch-img, #dFields .dl-img").forEach(function(pic){
       pic.addEventListener("error", function(){
@@ -1949,8 +1961,10 @@
   /* ---------- languages (multi) / download websites (single) ----------
      Languages works like Genre: several picks stay ticked, plus an
      Other box for anything not in the list. It is stored per title as
-     an ARRAY (languages). It is NEVER auto-filled — he selects it
-     himself; Search Online leaves the field exactly as he left it.
+     an ARRAY (languages). It auto-fills from OMDb's Language when
+     empty (his order 2026-12-09, reversing the v4.34 never-auto-fill
+     rule); he can still change it himself. Search Online never
+     overwrites a language he already picked.
      Download Websites works like Channel: ONE pick (or an Other text),
      stored as downloadSite. OMDb/TVMaze have no download-source data,
      so it is never auto-filled — manual selection only. */
@@ -3035,6 +3049,63 @@
     })
     .catch(function(){ finish(null); });
   }
+  /* Season episode count from TVMaze — FREE, no API key. OMDb's Season
+     endpoint is incomplete for new seasons (Medusa S02: OMDb lists 1
+     episode, TVMaze lists all 12 — verified live 2026-12-09), so the
+     episode count is cross-checked here: search TVMaze for the show
+     (same imdbID / exact-name / best-score match as the season poster
+     above), take the matching season number, then count its episodes
+     at /seasons/<id>/episodes. done(count or null) on no match, no
+     season, or any fetch failure — the caller keeps the OMDb count. */
+  function fetchTvmazeSeasonEpisodes(rawName, imdbID, season, done, resolvedTitle){
+    if(typeof imdbID === "function"){ done = imdbID; imdbID = null; }
+    if(season === null || season === undefined) season = 1;
+    var cleanTitle = (resolvedTitle ? cleanOmdbQuery(resolvedTitle) : "") || cleanOmdbQuery(rawName);
+    if(!cleanTitle){ done(null); return; }
+    var finished = false;
+    function finish(v){ if(!finished){ finished = true; done(v); } }
+    fetchTimeout("https://api.tvmaze.com/search/shows?q=" + encodeURIComponent(cleanTitle))
+    .then(function(r){
+      if(!r.ok) throw new Error("tvmaze " + r.status);
+      return r.json();
+    })
+    .then(function(results){
+      if(!Array.isArray(results) || !results.length){ finish(null); return; }
+      var target = normShowName(cleanTitle);
+      var imdbMatch = null, exact = null, best = null, bestScore = -Infinity;
+      results.forEach(function(en){
+        if(!en || !en.show || !en.show.id) return;
+        if(!imdbMatch && imdbID && en.show.externals && en.show.externals.imdb === imdbID) imdbMatch = en.show;
+        if(!exact && normShowName(en.show.name) === target) exact = en.show;
+        var sc = (typeof en.score === "number") ? en.score : 0;
+        if(sc > bestScore){ bestScore = sc; best = en.show; }
+      });
+      var show = imdbMatch || exact || best;
+      if(!show){ finish(null); return; }
+      fetchTimeout("https://api.tvmaze.com/shows/" + encodeURIComponent(show.id) + "/seasons")
+      .then(function(r){
+        if(!r.ok) throw new Error("tvmaze seasons " + r.status);
+        return r.json();
+      })
+      .then(function(seasons){
+        if(!Array.isArray(seasons)){ finish(null); return; }
+        var match = null;
+        seasons.forEach(function(s){
+          if(s && parseInt(s.number, 10) === season) match = s;
+        });
+        if(!match || !match.id){ finish(null); return; }
+        fetchTimeout("https://api.tvmaze.com/seasons/" + encodeURIComponent(match.id) + "/episodes")
+        .then(function(r){
+          if(!r.ok) throw new Error("tvmaze episodes " + r.status);
+          return r.json();
+        })
+        .then(function(eps){ finish(Array.isArray(eps) ? eps.length : null); })
+        .catch(function(){ finish(null); });
+      })
+      .catch(function(){ finish(null); });
+    })
+    .catch(function(){ finish(null); });
+  }
   /* Duration fallback from TVMaze — FREE, no API key. Some series
      (e.g. "Bahubali" 2008, tt4549714) have OMDb Runtime literally
      "N/A", so the OMDb pick leaves Duration empty; for a SERIES pick
@@ -3266,6 +3337,26 @@
     if(!sd || !sd.episodes) return;
     var epEl = document.getElementById("fEpisodes");
     if(epEl && !epEl.value.trim()) epEl.value = String(sd.episodes);
+  }
+  /* Episodes: OMDb's Season endpoint is incomplete for new seasons —
+     Medusa S02 lists 1 episode on OMDb while TVMaze lists all 12
+     (verified live 2026-12-09) — so ask BOTH and keep the LARGER
+     count. Fills only a still-empty field, exactly like
+     applySeasonEpisodes; a failure on either side never blocks the
+     other fields. */
+  function fillSeasonEpisodes(key, rawName, imdbID, season, resolvedTitle){
+    var omdbN = -1, tvN = -1;
+    function maybe(){
+      if(omdbN < 0 || tvN < 0) return;
+      var n = Math.max(omdbN, tvN);
+      if(n > 0) applySeasonEpisodes({episodes: n});
+    }
+    fetchSeasonData(key, rawName, imdbID, function(sd){
+      omdbN = (sd && sd.episodes) ? sd.episodes : 0; maybe();
+    });
+    fetchTvmazeSeasonEpisodes(rawName, imdbID, season, function(n){
+      tvN = n || 0; maybe();
+    }, resolvedTitle);
   }
   function openOmdbModal(q){
     document.getElementById("omdbQueryLabel").textContent = q ? ("Results for \u201C" + q + "\u201D \u2014 tap one to use it.") : "";
@@ -3613,6 +3704,7 @@
        closes, and only while Channel is still empty. */
     var storyEmpty = !document.getElementById("fStory").value.trim();
     var genreEmpty = !genreValue();
+    var langEmpty = !languagesArray().length;
     var ratingEmpty = !document.getElementById("fRating").value.trim();
     var durationEmpty = !document.getElementById("fDuration").value.trim();
     var episodesEmpty = !document.getElementById("fEpisodes").value.trim();
@@ -3629,10 +3721,14 @@
       if(genreEmpty && d.Genre && d.Genre !== "N/A"){
         setGenreFromString(d.Genre);
       }
-      /* Languages is NEVER auto-filled: he selects it himself, so the
-         field stays exactly as he left it. (OMDb's Language value is
-         still read internally by the category-aware ranking above —
-         it only guides which title is picked, never the form field.) */
+      /* Languages auto-fills from OMDb's Language (e.g. "Spanish" or
+         "English, Hindi") when the field is empty (his order
+         2026-12-09 — this reverses the v4.34 never-auto-fill rule).
+         A language he already picked is never overwritten; a value
+         not in the list goes to Other via setLangFromValue. */
+      if(langEmpty && d.Language && d.Language !== "N/A"){
+        setLangFromValue(d.Language);
+      }
       if(ratingEmpty && d.imdbRating && d.imdbRating !== "N/A"){
         var rv = parseFloat(d.imdbRating);
         if(!isNaN(rv)) document.getElementById("fRating").value = rv.toFixed(1) + "/10";
@@ -3737,9 +3833,7 @@
          already pinned to the exact movie/year by the picked
          result's imdbID. */
       if(parseSeasonFromName(rawName) !== null){
-        fetchSeasonData(key, rawName, item.imdbID, function(sd){
-          if(episodesEmpty) applySeasonEpisodes(sd);
-        });
+        if(episodesEmpty) fillSeasonEpisodes(key, rawName, item.imdbID, parseSeasonFromName(rawName), resolvedTitle);
         fetchTvmazeSeasonPoster(rawName, item.imdbID, function(tvPoster){
           if(tvPoster){
             omdbPosterToData(tvPoster, function(data){
@@ -3757,9 +3851,7 @@
            stays the series poster; there is no season poster to ask
            TVMaze for without a season number. A failed Season fetch
            leaves Episodes empty and never blocks the other fields. */
-        fetchSeasonData(key, rawName, item.imdbID, function(sd){
-          if(episodesEmpty) applySeasonEpisodes(sd);
-        });
+        if(episodesEmpty) fillSeasonEpisodes(key, rawName, item.imdbID, 1, resolvedTitle);
         useSeriesPoster();
       }else{
         useSeriesPoster();
@@ -3800,11 +3892,23 @@
   /* ---------- settings: backup / restore ---------- */
   document.getElementById("btnBackup").addEventListener("click", function(){
     var blob = new Blob([JSON.stringify(titles,null,2)], {type:"application/json"});
+    var file = null;
+    try{ file = new File([blob], "titlevault-backup.json", {type:"application/json"}); }catch(e){ file = null; }
+    /* In the APK WebView (window.TVNative) a programmatic <a download>
+       click does nothing — the WebView has no DownloadListener — so
+       the toast lied and no file was ever made (his bug report
+       2026-12-09). Share the file instead: the Android share sheet
+       lets him save it to Downloads / Drive. Browsers keep the direct
+       download below, which works there. */
+    if(window.TVNative && file && navigator.canShare && navigator.canShare({files:[file]})){
+      navigator.share({files:[file], title:"TitleVault Backup"}).then(function(){ toast("Backup shared ✓"); }, function(){ /* share cancelled */ });
+      return;
+    }
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "titlevault-backup.json";
     document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
     toast("Backup downloaded ✓");
   });
   document.getElementById("btnRestore").addEventListener("click", function(){
