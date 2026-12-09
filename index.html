@@ -252,6 +252,8 @@
   .frow .fl.wide{width:auto;}
   .frow.wide{grid-template-columns:104px minmax(0,1fr);}
   .frow .fv{display:block;min-width:0;font-weight:600;overflow-wrap:break-word;hyphens:none;}
+  .movie-link{color:var(--gold);font-weight:700;text-decoration:none;}
+  .movie-link:hover{text-decoration:underline;}
   .frow .fv.gold{color:var(--gold);}
   .story{flex:1 1 0;min-width:0;padding-top:1px;}
   .story .sl{font-weight:700;margin:0 2px 6px;}
@@ -847,6 +849,10 @@
           </div>
         </div>
         <div class="fld">
+          <label for="fLink">Movie Link <span class="opt-suffix">(optional)</span></label>
+          <input id="fLink" type="url" inputmode="url" placeholder="Paste Google Drive or website link" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="fld">
           <label>Poster</label>
           <div class="fposter">
             <div class="poster" id="fPoster" role="button" aria-label="Search poster online"></div>
@@ -936,7 +942,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.55</span>
+        <span class="sv">4.56</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -1163,6 +1169,16 @@
      including titles saved before Status existed — counts as Downloaded. */
   function isTodo(t){ return !!t && t.status === "todo"; }
   function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+  /* Movie Link normalizer: a bare "drive.google.com/..." gets https://
+     so tapping it opens the site instead of failing as a relative
+     path. Returns "" for an empty / implausible value. */
+  function normLink(u){
+    var v = String(u == null ? "" : u).trim();
+    if(!v) return "";
+    if(!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = "https://" + v;
+    if(!/^https?:\/\/[^\s/]+\.[^\s/]+/i.test(v)) return "";
+    return v;
+  }
   function uid(){ return "t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
   /* Natural A–Z sort for every title list: case-insensitive, and numbers
      compared NUMERICALLY (not as text), so seasons of the same show stay
@@ -1611,6 +1627,8 @@
     }
     if(langArr.length) rows.push(["Languages", langArr.join(", "), false, true]);
     if(String(t.downloadSite || "").trim()) rows.push(["Download Site", t.downloadSite, false, true]);
+    var linkTxt = normLink(t.link);
+    if(linkTxt) rows.push(["Movie Link", linkTxt]);
     rows.push(["Status", isTodo(t) ? "To Download" : "Downloaded"]);
     if(String(t.drive || "").trim()) rows.push(["Location", t.drive]);
     if(titleMB(t) > 0) rows.push(["Size", fmtMBs(t)]);
@@ -1621,8 +1639,20 @@
       if(r[0]==="Download Site" && r[1]){
         return '<div class="frow"><span class="fl wide">Download Site</span><span class="fv dl-fv">'+dlSlotHTML(r[1], true)+'<span>'+esc(r[1])+'</span></span></div>';
       }
+      if(r[0]==="Movie Link" && r[1]){
+        return '<div class="frow"><span class="fl">Movie Link</span><span class="fv"><a class="movie-link" href="'+esc(r[1])+'" target="_blank" rel="noopener">\u{1F517} Open Link</a></span></div>';
+      }
       return '<div class="frow'+(r[3]?' wide':'')+'"><span class="fl'+(r[3]?' wide':'')+'">'+r[0]+'</span><span class="fv'+(r[2]?' gold':'')+'">'+esc(r[1]||"—")+'</span></div>';
     }).join("");
+    document.querySelectorAll("#dFields .movie-link").forEach(function(a){
+      a.addEventListener("click", function(e){
+        var url = a.getAttribute("href");
+        if(window.TVNative && typeof window.TVNative.openLink === "function" && url){
+          e.preventDefault();
+          try{ window.TVNative.openLink(url); }catch(err){}
+        }
+      });
+    });
     document.querySelectorAll("#dFields .ch-img, #dFields .dl-img").forEach(function(pic){
       pic.addEventListener("error", function(){
         var b = pic.parentNode ? pic.parentNode.querySelector(".ch-badge, .dl-badge") : null;
@@ -2451,6 +2481,7 @@
     document.getElementById("fDuration").value = t ? dispDuration(t.duration, t.category) : "";
     setLocationFromString(t ? (t.drive||"") : "");
     document.getElementById("fStory").value = t ? (t.story||"") : "";
+    document.getElementById("fLink").value = t ? (t.link||"") : "";
     formPoster = t ? (t.poster||"") : "";
     document.getElementById("fMBs").value = (t && t.mbs != null && !isNaN(parseFloat(t.mbs)) && parseFloat(t.mbs) > 0) ? String(t.mbs) : "";
     /* Episodes 0 means "not set" (the import file stores 0 for titles
@@ -2564,6 +2595,7 @@
       mbs:parseMBs(),
       episodes:parseEpisodes(),
       story:document.getElementById("fStory").value.trim(),
+      link:normLink(document.getElementById("fLink").value),
       poster:formPoster
     };
     function doSave(){
