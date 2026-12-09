@@ -933,7 +933,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.51</span>
+        <span class="sv">4.52</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -3928,7 +3928,7 @@
         var b64 = btoa(unescape(encodeURIComponent(json)));
         ok = !!window.TVNative.saveFile("titlevault-backup.json", b64, "application/json");
       }catch(e){ ok = false; }
-      toast(ok ? "Backup saved to Downloads ✓" : "Could not save the backup file. Please try again.");
+      toast(ok ? "Backup saved to Downloads/TitleVault ✓" : "Could not save the backup file. Please try again.");
       return;
     }
     var blob = new Blob([json], {type:"application/json"});
@@ -4236,7 +4236,7 @@
         var pdfB64 = doc.output("datauristring").split(",")[1] || "";
         pdfOk = !!window.TVNative.saveFile(pdfName, pdfB64, "application/pdf");
       }catch(e){ pdfOk = false; }
-      toast(pdfOk ? "PDF saved to Downloads ✓" : "Could not save the PDF file. Please try again.");
+      toast(pdfOk ? "PDF saved to Downloads/TitleVault ✓" : "Could not save the PDF file. Please try again.");
       return;
     }
     doc.save(pdfName);
