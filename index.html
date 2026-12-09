@@ -933,7 +933,7 @@
       <p class="hint" id="fpNote" style="margin:0 2px 8px;"></p>
       <div class="setrow">
         <span class="sl2">Version</span>
-        <span class="sv">4.49</span>
+        <span class="sv">4.50</span>
       </div>
       <div class="setrow">
         <span class="sl2">Developed by Muhammad Imran Khan</span>
@@ -3891,19 +3891,27 @@
 
   /* ---------- settings: backup / restore ---------- */
   document.getElementById("btnBackup").addEventListener("click", function(){
-    var blob = new Blob([JSON.stringify(titles,null,2)], {type:"application/json"});
-    var file = null;
-    try{ file = new File([blob], "titlevault-backup.json", {type:"application/json"}); }catch(e){ file = null; }
-    /* In the APK WebView (window.TVNative) a programmatic <a download>
-       click does nothing — the WebView has no DownloadListener — so
-       the toast lied and no file was ever made (his bug report
-       2026-12-09). Share the file instead: the Android share sheet
-       lets him save it to Downloads / Drive. Browsers keep the direct
-       download below, which works there. */
-    if(window.TVNative && file && navigator.canShare && navigator.canShare({files:[file]})){
-      navigator.share({files:[file], title:"TitleVault Backup"}).then(function(){ toast("Backup shared ✓"); }, function(){ /* share cancelled */ });
+    var json = JSON.stringify(titles,null,2);
+    /* In the APK WebView (window.TVNative.saveFile) a programmatic
+       <a download> click does nothing — the WebView has no
+       DownloadListener — and the Web Share API does not exist in a
+       WebView either, so the v4.48/v4.49 share attempt never ran and
+       the toast lied while no file was ever made (his bug report
+       2026-12-09, found while trialling both APKs). Save through the
+       native bridge instead: it writes straight into the phone's
+       Downloads folder via MediaStore and reports whether the bytes
+       were really written, so the toast is truthful. Browsers keep
+       the direct download below, which works there. */
+    if(window.TVNative && window.TVNative.saveFile){
+      var ok = false;
+      try{
+        var b64 = btoa(unescape(encodeURIComponent(json)));
+        ok = !!window.TVNative.saveFile("titlevault-backup.json", b64, "application/json");
+      }catch(e){ ok = false; }
+      toast(ok ? "Backup saved to Downloads ✓" : "Could not save the backup file. Please try again.");
       return;
     }
+    var blob = new Blob([json], {type:"application/json"});
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "titlevault-backup.json";
@@ -4196,7 +4204,22 @@
       doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(150, 155, 170);
       doc.text("Page " + i + " of " + pages, PW/2, PH - 7, { align:"center" });
     }
-    doc.save("TitleVault-" + (sel ? sel.replace(/\s+/g, "-") : "All-Categories") + "-" + pdfStampFile + ".pdf");
+    var pdfName = "TitleVault-" + (sel ? sel.replace(/\s+/g, "-") : "All-Categories") + "-" + pdfStampFile + ".pdf";
+    /* Same WebView rule as Backup: jsPDF's doc.save() triggers an
+       <a download> click, which does nothing in the APK WebView, so
+       route the PDF through the native save bridge there (it lands
+       in Downloads and the toast only says so when it really saved).
+       Browsers keep doc.save(), which works there. */
+    if(window.TVNative && window.TVNative.saveFile){
+      var pdfOk = false;
+      try{
+        var pdfB64 = doc.output("datauristring").split(",")[1] || "";
+        pdfOk = !!window.TVNative.saveFile(pdfName, pdfB64, "application/pdf");
+      }catch(e){ pdfOk = false; }
+      toast(pdfOk ? "PDF saved to Downloads ✓" : "Could not save the PDF file. Please try again.");
+      return;
+    }
+    doc.save(pdfName);
     toast("PDF downloaded ✓");
   }
 
